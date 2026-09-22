@@ -7,6 +7,7 @@ import { BookmarkModal } from '@/components/bookmarks/BookmarkModal';
 import { CollectionModal } from '@/components/collections/CollectionModal';
 import { SettingsModal } from '@/components/settings/SettingsModal';
 import { ThemeHandler } from '@/components/layout/ThemeHandler';
+import { AuroraCanvas } from '@/components/layout/AuroraCanvas';
 import { Loader2, Bookmark as BookmarkIcon } from 'lucide-react';
 
 export function ManagerApp() {
@@ -18,13 +19,14 @@ export function ManagerApp() {
 
   if (!isInitialized) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <div className="relative min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden">
+        <AuroraCanvas />
         <ThemeHandler />
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-sky-500 flex items-center justify-center text-white shadow-lg shadow-sky-500/30 animate-pulse">
-            <BookmarkIcon size={24} className="fill-white" />
+        <div className="relative z-10 glass-card p-8 rounded-3xl flex flex-col items-center gap-3 shadow-xl">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-sky-500/30 animate-pulse ring-1 ring-white/50">
+            <BookmarkIcon size={26} className="fill-white" />
           </div>
-          <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-500 font-medium">
+          <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-semibold">
             <Loader2 size={16} className="animate-spin text-sky-500" />
             <span>Loading your bookmarks...</span>
           </div>
@@ -34,20 +36,23 @@ export function ManagerApp() {
   }
 
   return (
-    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="relative flex min-h-screen bg-slate-100/70 dark:bg-slate-950/70 text-slate-900 dark:text-slate-100 overflow-hidden">
+      {/* Aurora mesh light canvas in background */}
+      <AuroraCanvas />
       <ThemeHandler />
+
       {/* Sidebar navigation */}
       <Sidebar />
 
       {/* Main Content Area */}
-      <main className="flex-1 min-w-0 flex flex-col min-h-screen">
+      <main className="relative z-10 flex-1 min-w-0 flex flex-col min-h-screen">
         <Navbar />
         <div className="flex-1 overflow-y-auto">
           <BookmarkGrid />
         </div>
       </main>
 
-      {/* Modals */}
+      {/* Glass Modals */}
       <BookmarkModal />
       <CollectionModal />
       <SettingsModal />

@@ -1,8 +1,5 @@
-'use client';
-
 import React, { useState, useEffect } from 'react';
 import { useBookmarkStore } from '@/store/useBookmarkStore';
-import { Bookmark, Collection } from '@/types';
 import { X, Sparkles, Loader2, Star, Tag, Folder, Globe } from 'lucide-react';
 import { getFaviconFallback } from '@/lib/utils';
 
@@ -32,7 +29,6 @@ export function BookmarkModal() {
   const [isFetchingMetadata, setIsFetchingMetadata] = useState(false);
   const [error, setError] = useState('');
 
-  // Pre-fill state when opening
   useEffect(() => {
     if (isEditing && editingBookmark) {
       setUrl(editingBookmark.url);
@@ -47,9 +43,7 @@ export function BookmarkModal() {
       setTitle('');
       setDescription('');
       setFavicon('');
-      // If currently viewing a collection, preselect it
       setCollectionId(activeFilter.type === 'collection' ? activeFilter.id : '');
-      // If currently viewing a tag, preselect it
       setTags(activeFilter.type === 'tag' ? [activeFilter.name] : []);
       setIsFavorite(activeFilter.type === 'favorites');
       setError('');
@@ -58,7 +52,6 @@ export function BookmarkModal() {
 
   if (!isOpen) return null;
 
-  // Auto-fetch metadata from URL
   const fetchMetadata = async (targetUrl: string) => {
     if (!targetUrl || targetUrl.length < 5) return;
     let validUrl = targetUrl.trim();
@@ -68,21 +61,13 @@ export function BookmarkModal() {
 
     setIsFetchingMetadata(true);
     try {
-      const res = await fetch(`/api/metadata?url=${encodeURIComponent(validUrl)}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.title && (!title || title === url)) {
-          setTitle(data.title);
-        }
-        if (data.description && !description) {
-          setDescription(data.description);
-        }
-        if (data.favicon) {
-          setFavicon(data.favicon);
-        }
+      const parsed = new URL(validUrl);
+      if (!title || title === url) {
+        setTitle(parsed.hostname);
       }
+      setFavicon(getFaviconFallback(validUrl));
     } catch {
-      // Ignore metadata fetch failures
+      // Ignore
     } finally {
       setIsFetchingMetadata(false);
     }
@@ -149,37 +134,37 @@ export function BookmarkModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-md">
+      <div className="glass-modal rounded-3xl max-w-lg w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+        <div className="px-6 py-4 border-b border-white/50 dark:border-white/10 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center shadow-md shadow-sky-500/25">
               <Globe size={18} />
             </div>
-            <h3 className="font-semibold text-slate-900 dark:text-white text-base">
+            <h3 className="font-bold text-slate-900 dark:text-white text-base">
               {isEditing ? 'Edit Bookmark' : 'Add New Bookmark'}
             </h3>
           </div>
           <button
             onClick={closeModal}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="p-1.5 rounded-xl glass-pill text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
           >
-            <X size={18} />
+            <X size={17} />
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-xs">
+            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs font-medium">
               {error}
             </div>
           )}
 
           {/* URL Input */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
               URL <span className="text-red-500">*</span>
             </label>
             <div className="relative flex items-center">
@@ -190,37 +175,37 @@ export function BookmarkModal() {
                 onChange={(e) => setUrl(e.target.value)}
                 onBlur={handleUrlBlur}
                 placeholder="https://example.com"
-                className="w-full bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 text-sm px-3 py-2 pr-24 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:outline-none"
+                className="w-full glass-input text-sm px-3.5 py-2.5 pr-24 rounded-xl text-slate-900 dark:text-slate-100"
               />
               <button
                 type="button"
                 onClick={() => fetchMetadata(url)}
                 disabled={isFetchingMetadata || !url}
-                className="absolute right-1.5 px-2 py-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/60 rounded flex items-center gap-1 disabled:opacity-40"
+                className="absolute right-2 px-2.5 py-1 text-xs font-semibold text-sky-600 dark:text-sky-400 glass-pill rounded-lg flex items-center gap-1 disabled:opacity-40"
               >
                 {isFetchingMetadata ? (
                   <Loader2 size={13} className="animate-spin" />
                 ) : (
                   <Sparkles size={13} />
                 )}
-                <span>Fetch</span>
+                <span>Auto-Fill</span>
               </button>
             </div>
           </div>
 
           {/* Title & Favorite */}
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
                 Title
               </label>
               <button
                 type="button"
                 onClick={() => setIsFavorite(!isFavorite)}
-                className={`flex items-center gap-1 text-xs px-2 py-0.5 rounded transition-colors ${
+                className={`flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-xl transition-all ${
                   isFavorite
-                    ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 font-medium'
-                    : 'text-slate-400 hover:text-slate-600'
+                    ? 'bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 font-semibold'
+                    : 'glass-pill text-slate-400 hover:text-slate-600'
                 }`}
               >
                 <Star size={13} className={isFavorite ? 'fill-amber-500 text-amber-500' : ''} />
@@ -231,39 +216,39 @@ export function BookmarkModal() {
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Page title or description"
-              className="w-full bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 text-sm px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:outline-none"
+              placeholder="Page title"
+              className="w-full glass-input text-sm px-3.5 py-2.5 rounded-xl text-slate-900 dark:text-slate-100"
             />
           </div>
 
           {/* Description */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
               Description / Notes
             </label>
             <textarea
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Brief summary or thoughts..."
-              className="w-full bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 text-sm px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:outline-none resize-none"
+              placeholder="Brief notes or summary..."
+              className="w-full glass-input text-sm px-3.5 py-2.5 rounded-xl text-slate-900 dark:text-slate-100 resize-none"
             />
           </div>
 
           {/* Collection Selector */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1">
-              <Folder size={13} />
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+              <Folder size={13} className="text-sky-500" />
               <span>Collection</span>
             </label>
             <select
               value={collectionId}
               onChange={(e) => setCollectionId(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 text-sm px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:outline-none"
+              className="w-full glass-input text-sm px-3.5 py-2.5 rounded-xl text-slate-900 dark:text-slate-100"
             >
-              <option value="">Unsorted</option>
+              <option value="" className="dark:bg-slate-900">Unsorted</option>
               {collections.map((col) => (
-                <option key={col.id} value={col.id}>
+                <option key={col.id} value={col.id} className="dark:bg-slate-900">
                   {col.parentId ? '— ' : ''}{col.name}
                 </option>
               ))}
@@ -272,15 +257,15 @@ export function BookmarkModal() {
 
           {/* Tags */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1">
-              <Tag size={13} />
-              <span>Tags (press Enter or comma)</span>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+              <Tag size={13} className="text-indigo-500" />
+              <span>Tags</span>
             </label>
-            <div className="p-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg flex flex-wrap gap-1.5 min-h-[42px]">
+            <div className="glass-input p-2.5 rounded-xl flex flex-wrap gap-1.5 min-h-[44px]">
               {tags.map((t) => (
                 <span
                   key={t}
-                  className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300"
+                  className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/20 font-medium"
                 >
                   #{t}
                   <button
@@ -297,24 +282,24 @@ export function BookmarkModal() {
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
                 onKeyDown={handleAddTag}
-                placeholder={tags.length === 0 ? 'e.g. tools, react' : ''}
-                className="bg-transparent text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none flex-1 min-w-[80px]"
+                placeholder={tags.length === 0 ? 'Type tag and press Enter...' : ''}
+                className="bg-transparent text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none flex-1 min-w-[90px]"
               />
             </div>
 
-            {/* Suggested existing tags */}
+            {/* Suggestions */}
             {availableTags.length > 0 && (
-              <div className="flex flex-wrap gap-1 mt-1.5 max-h-16 overflow-y-auto">
+              <div className="flex flex-wrap gap-1 mt-2">
                 <span className="text-[10px] text-slate-400 self-center mr-1">Suggestions:</span>
                 {availableTags
                   .filter((t) => !tags.includes(t.name.toLowerCase()))
-                  .slice(0, 6)
+                  .slice(0, 5)
                   .map((t) => (
                     <button
                       type="button"
                       key={t.id}
                       onClick={() => setTags([...tags, t.name.toLowerCase()])}
-                      className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/60 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 hover:bg-sky-100 dark:hover:bg-sky-900"
+                      className="text-[10px] px-2 py-0.5 rounded-lg glass-pill text-slate-600 dark:text-slate-300 hover:text-sky-500"
                     >
                       +{t.name}
                     </button>
@@ -324,17 +309,17 @@ export function BookmarkModal() {
           </div>
 
           {/* Buttons */}
-          <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="pt-4 flex items-center justify-end gap-2.5 border-t border-white/50 dark:border-white/10">
             <button
               type="button"
               onClick={closeModal}
-              className="px-4 py-2 text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+              className="px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 glass-pill rounded-xl transition-all"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-xs sm:text-sm font-medium bg-sky-600 hover:bg-sky-500 text-white rounded-lg shadow-sm transition-all"
+              className="px-5 py-2 text-xs sm:text-sm font-semibold bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white rounded-xl shadow-md shadow-sky-500/25 transition-all"
             >
               {isEditing ? 'Save Changes' : 'Add Bookmark'}
             </button>

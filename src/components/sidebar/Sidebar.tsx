@@ -1,5 +1,3 @@
-'use client';
-
 import React, { useState } from 'react';
 import { useBookmarkStore } from '@/store/useBookmarkStore';
 import { Collection } from '@/types';
@@ -9,17 +7,14 @@ import {
   Inbox,
   Trash2,
   Folder,
-  FolderPlus,
   ChevronRight,
   ChevronDown,
   Plus,
   Settings,
   RefreshCw,
-  Tag as TagIcon,
   LogOut,
   FolderTree,
   MoreVertical,
-  ExternalLink,
   Code,
   Palette,
   Wrench,
@@ -55,7 +50,6 @@ export function Sidebar() {
     deleteCollection,
     deleteTag,
     syncStatus,
-    lastSyncedAt,
     syncWithGist,
     isMobileSidebarOpen,
     setMobileSidebarOpen,
@@ -70,7 +64,6 @@ export function Sidebar() {
     setCollapsedCols((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  // Counters
   const nonTrashBookmarks = bookmarks.filter((b) => !b.isTrash);
   const totalCount = nonTrashBookmarks.length;
   const favoritesCount = nonTrashBookmarks.filter((b) => b.isFavorite).length;
@@ -78,7 +71,6 @@ export function Sidebar() {
   const trashCount = bookmarks.filter((b) => b.isTrash).length;
 
   const countForCollection = (colId: string): number => {
-    // Count bookmarks directly in this collection or its descendants
     const childColIds = new Set<string>([colId]);
     let added = true;
     while (added) {
@@ -97,7 +89,6 @@ export function Sidebar() {
     return nonTrashBookmarks.filter((b) => b.tags.some((t) => t.toLowerCase() === tagName.toLowerCase())).length;
   };
 
-  // Build collection tree: root collections (parentId === null or invalid parent)
   const rootCollections = collections.filter(
     (c) => !c.parentId || !collections.some((p) => p.id === c.parentId)
   );
@@ -116,10 +107,10 @@ export function Sidebar() {
       <div key={col.id} className="select-none">
         <div
           onClick={() => setActiveFilter({ type: 'collection', id: col.id })}
-          className={`group flex items-center justify-between px-3 py-1.5 rounded-lg text-sm font-medium cursor-pointer transition-colors ${
+          className={`group relative flex items-center justify-between px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer transition-all duration-200 ${
             isSelected
-              ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 font-semibold'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100'
+              ? 'bg-sky-500/15 dark:bg-sky-400/15 text-sky-700 dark:text-sky-300 font-semibold border border-sky-500/30 shadow-xs'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-white/40 dark:hover:bg-slate-800/40 hover:text-slate-900 dark:hover:text-slate-100 border border-transparent'
           }`}
           style={{ paddingLeft: `${12 + depth * 14}px` }}
         >
@@ -129,23 +120,23 @@ export function Sidebar() {
                 onClick={(e) => toggleCollapse(col.id, e)}
                 className="p-0.5 -ml-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded"
               >
-                {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                {isCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
               </button>
             ) : (
-              <span className="w-3.5 inline-block" />
+              <span className="w-3 inline-block" />
             )}
 
             <span
-              className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+              className="w-2.5 h-2.5 rounded-full flex-shrink-0 ring-1 ring-white/50 shadow-xs"
               style={{ backgroundColor: col.color || '#3b82f6' }}
             />
 
-            <IconComponent size={15} className="flex-shrink-0 opacity-80" />
-            <span className="truncate text-xs sm:text-sm">{col.name}</span>
+            <IconComponent size={14} className="flex-shrink-0 opacity-80" />
+            <span className="truncate">{col.name}</span>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-xs text-slate-400 dark:text-slate-500 font-normal">
+            <span className="text-[11px] text-slate-400 dark:text-slate-500 font-normal px-1.5 py-0.2 rounded-md glass-pill">
               {count}
             </span>
 
@@ -156,7 +147,7 @@ export function Sidebar() {
                   e.stopPropagation();
                   setActiveMenuId(activeMenuId === col.id ? null : col.id);
                 }}
-                className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded transition-opacity"
+                className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-md transition-opacity"
               >
                 <MoreVertical size={13} />
               </button>
@@ -164,14 +155,14 @@ export function Sidebar() {
               {activeMenuId === col.id && (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute right-0 top-6 z-50 w-44 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg py-1 text-xs"
+                  className="absolute right-0 top-6 z-50 w-44 glass-modal rounded-xl shadow-xl py-1 text-xs"
                 >
                   <button
                     onClick={() => {
                       setActiveMenuId(null);
                       openModal('edit_collection', col);
                     }}
-                    className="w-full text-left px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
+                    className="w-full text-left px-3 py-1.5 hover:bg-sky-500/10 text-slate-700 dark:text-slate-200"
                   >
                     Edit Collection
                   </button>
@@ -180,7 +171,7 @@ export function Sidebar() {
                       setActiveMenuId(null);
                       openModal('add_collection');
                     }}
-                    className="w-full text-left px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
+                    className="w-full text-left px-3 py-1.5 hover:bg-sky-500/10 text-slate-700 dark:text-slate-200"
                   >
                     Add Subcollection
                   </button>
@@ -191,7 +182,7 @@ export function Sidebar() {
                         deleteCollection(col.id);
                       }
                     }}
-                    className="w-full text-left px-3 py-1.5 hover:bg-red-50 dark:hover:bg-red-950/50 text-red-600 dark:text-red-400"
+                    className="w-full text-left px-3 py-1.5 hover:bg-red-500/10 text-red-600 dark:text-red-400"
                   >
                     Delete
                   </button>
@@ -201,7 +192,6 @@ export function Sidebar() {
           </div>
         </div>
 
-        {/* Render child collections if not collapsed */}
         {hasChildren && !isCollapsed && (
           <div className="mt-0.5 space-y-0.5">
             {children.map((child) => renderCollectionTree(child, depth + 1))}
@@ -213,7 +203,6 @@ export function Sidebar() {
 
   return (
     <>
-      {/* Mobile Backdrop */}
       {isMobileSidebarOpen && (
         <div
           onClick={() => setMobileSidebarOpen(false)}
@@ -222,21 +211,21 @@ export function Sidebar() {
       )}
 
       <aside
-        className={`fixed md:sticky top-0 left-0 z-40 h-screen w-64 md:w-64 bg-slate-50/90 dark:bg-slate-900/95 border-r border-slate-200 dark:border-slate-800 flex flex-col transition-transform duration-200 ease-in-out md:translate-x-0 ${
+        className={`fixed md:sticky top-0 left-0 z-40 h-screen w-64 md:w-64 glass-panel border-r border-white/50 dark:border-white/10 flex flex-col transition-transform duration-200 ease-in-out md:translate-x-0 ${
           isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        {/* Brand Header & Mobile Close */}
-        <div className="px-4 py-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+        {/* Brand Header */}
+        <div className="px-4 py-4 border-b border-white/40 dark:border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-sky-500 flex items-center justify-center text-white shadow-sm shadow-sky-500/30">
-              <Bookmark size={18} className="fill-white" />
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center text-white shadow-md shadow-sky-500/25 ring-1 ring-white/40">
+              <Bookmark size={17} className="fill-white" />
             </div>
             <div>
               <h1 className="font-bold text-base tracking-tight text-slate-900 dark:text-white leading-none">
                 Nooka
               </h1>
-              <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium mt-0.5">
+              <p className="text-[10px] text-sky-600 dark:text-sky-400 font-medium mt-0.5">
                 GitHub Gist Sync
               </p>
             </div>
@@ -251,82 +240,82 @@ export function Sidebar() {
         </div>
 
         {/* Navigation Content */}
-        <div className="flex-1 overflow-y-auto px-3 py-3 space-y-5 scrollbar-thin">
+        <div className="flex-1 overflow-y-auto px-3 py-3.5 space-y-5 scrollbar-thin">
           {/* Quick Views */}
-          <div className="space-y-0.5">
+          <div className="space-y-1">
             <button
               onClick={() => setActiveFilter({ type: 'all' })}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all ${
                 activeFilter.type === 'all'
-                  ? 'bg-sky-500/10 text-sky-600 dark:text-sky-400 font-semibold'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800/60'
+                  ? 'bg-sky-500/15 dark:bg-sky-400/15 text-sky-700 dark:text-sky-300 font-semibold border border-sky-500/30 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-white/40 dark:hover:bg-slate-800/40 border border-transparent'
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <Bookmark size={16} className="opacity-80" />
+                <Bookmark size={15} className="opacity-80" />
                 <span>All Bookmarks</span>
               </div>
-              <span className="text-xs text-slate-400 font-normal">{totalCount}</span>
+              <span className="text-xs text-slate-400 font-normal px-1.5 py-0.2 rounded-md glass-pill">{totalCount}</span>
             </button>
 
             <button
               onClick={() => setActiveFilter({ type: 'favorites' })}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all ${
                 activeFilter.type === 'favorites'
-                  ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800/60'
+                  ? 'bg-amber-500/15 dark:bg-amber-400/15 text-amber-700 dark:text-amber-300 font-semibold border border-amber-500/30 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-white/40 dark:hover:bg-slate-800/40 border border-transparent'
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <Star size={16} className="text-amber-500 fill-amber-500/20 opacity-90" />
+                <Star size={15} className="text-amber-500 fill-amber-500/30 opacity-90" />
                 <span>Favorites</span>
               </div>
-              <span className="text-xs text-slate-400 font-normal">{favoritesCount}</span>
+              <span className="text-xs text-slate-400 font-normal px-1.5 py-0.2 rounded-md glass-pill">{favoritesCount}</span>
             </button>
 
             <button
               onClick={() => setActiveFilter({ type: 'unsorted' })}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all ${
                 activeFilter.type === 'unsorted'
-                  ? 'bg-sky-500/10 text-sky-600 dark:text-sky-400 font-semibold'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800/60'
+                  ? 'bg-sky-500/15 dark:bg-sky-400/15 text-sky-700 dark:text-sky-300 font-semibold border border-sky-500/30 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-white/40 dark:hover:bg-slate-800/40 border border-transparent'
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <Inbox size={16} className="opacity-80" />
+                <Inbox size={15} className="opacity-80" />
                 <span>Unsorted</span>
               </div>
-              <span className="text-xs text-slate-400 font-normal">{unsortedCount}</span>
+              <span className="text-xs text-slate-400 font-normal px-1.5 py-0.2 rounded-md glass-pill">{unsortedCount}</span>
             </button>
 
             <button
               onClick={() => setActiveFilter({ type: 'trash' })}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all ${
                 activeFilter.type === 'trash'
-                  ? 'bg-red-500/10 text-red-600 dark:text-red-400 font-semibold'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800/60'
+                  ? 'bg-red-500/15 dark:bg-red-400/15 text-red-700 dark:text-red-300 font-semibold border border-red-500/30 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-white/40 dark:hover:bg-slate-800/40 border border-transparent'
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <Trash2 size={16} className="opacity-80 text-red-500" />
+                <Trash2 size={15} className="opacity-80 text-red-500" />
                 <span>Trash</span>
               </div>
-              <span className="text-xs text-slate-400 font-normal">{trashCount}</span>
+              <span className="text-xs text-slate-400 font-normal px-1.5 py-0.2 rounded-md glass-pill">{trashCount}</span>
             </button>
           </div>
 
           {/* Collections Section */}
           <div>
-            <div className="flex items-center justify-between px-3 mb-1.5">
-              <span className="text-[11px] uppercase tracking-wider font-semibold text-slate-400 dark:text-slate-500">
+            <div className="flex items-center justify-between px-3 mb-2">
+              <span className="text-[11px] uppercase tracking-wider font-bold text-slate-400 dark:text-slate-500">
                 Collections
               </span>
               <button
                 onClick={() => openModal('add_collection')}
                 title="Create Collection"
-                className="text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 p-0.5 rounded transition-colors"
+                className="glass-pill p-1 text-slate-500 dark:text-slate-400 hover:text-sky-500 rounded-lg transition-colors"
               >
-                <Plus size={14} />
+                <Plus size={13} />
               </button>
             </div>
 
@@ -342,8 +331,8 @@ export function Sidebar() {
           {/* Tags Section */}
           {tags.length > 0 && (
             <div>
-              <div className="flex items-center justify-between px-3 mb-1.5">
-                <span className="text-[11px] uppercase tracking-wider font-semibold text-slate-400 dark:text-slate-500">
+              <div className="flex items-center justify-between px-3 mb-2">
+                <span className="text-[11px] uppercase tracking-wider font-bold text-slate-400 dark:text-slate-500">
                   Tags
                 </span>
                 <span className="text-[11px] text-slate-400">{tags.length}</span>
@@ -357,21 +346,21 @@ export function Sidebar() {
                     <div
                       key={tag.id}
                       onClick={() => setActiveFilter({ type: 'tag', name: tag.name })}
-                      className={`group flex items-center justify-between px-3 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
+                      className={`group flex items-center justify-between px-3 py-1.5 rounded-xl text-xs cursor-pointer transition-all ${
                         isSelected
-                          ? 'bg-sky-500/10 text-sky-600 dark:text-sky-400 font-semibold'
-                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800/60'
+                          ? 'bg-sky-500/15 dark:bg-sky-400/15 text-sky-700 dark:text-sky-300 font-semibold border border-sky-500/30'
+                          : 'text-slate-600 dark:text-slate-400 hover:bg-white/40 dark:hover:bg-slate-800/40 border border-transparent'
                       }`}
                     >
                       <div className="flex items-center gap-2 truncate">
                         <span
-                          className="w-2 h-2 rounded-full flex-shrink-0"
+                          className="w-2 h-2 rounded-full flex-shrink-0 ring-1 ring-white/50"
                           style={{ backgroundColor: tag.color || '#6366f1' }}
                         />
-                        <span className="truncate">#{tag.name}</span>
+                        <span className="truncate font-medium">#{tag.name}</span>
                       </div>
                       <div className="flex items-center gap-1">
-                        <span className="text-[11px] text-slate-400">{count}</span>
+                        <span className="text-[11px] text-slate-400 px-1.5 py-0.2 rounded-md glass-pill">{count}</span>
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -393,10 +382,10 @@ export function Sidebar() {
           )}
         </div>
 
-        {/* Footer: Sync Status & User Profile */}
-        <div className="p-3 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
+        {/* Glass Footer */}
+        <div className="p-3 border-t border-white/40 dark:border-white/10 space-y-2">
           {/* Sync status card */}
-          <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/60 text-xs">
+          <div className="glass-panel flex items-center justify-between px-3 py-2 rounded-xl text-xs">
             <div className="flex items-center gap-2">
               <RefreshCw
                 size={13}
@@ -419,7 +408,7 @@ export function Sidebar() {
               onClick={() => syncWithGist(true)}
               disabled={syncStatus === 'syncing'}
               title="Force Sync Now"
-              className="text-[11px] text-sky-600 dark:text-sky-400 hover:underline disabled:opacity-50"
+              className="text-[11px] text-sky-600 dark:text-sky-400 hover:underline disabled:opacity-50 font-medium"
             >
               Sync
             </button>
@@ -427,7 +416,7 @@ export function Sidebar() {
 
           {/* User Profile Bar */}
           {user ? (
-            <div className="flex items-center justify-between px-1">
+            <div className="glass-panel flex items-center justify-between px-2.5 py-1.5 rounded-xl">
               <a
                 href={user.html_url}
                 target="_blank"
@@ -437,7 +426,7 @@ export function Sidebar() {
                 <img
                   src={user.avatar_url || 'https://github.githubassets.com/favicons/favicon.svg'}
                   alt={user.login}
-                  className="w-7 h-7 rounded-full ring-1 ring-slate-200 dark:ring-slate-700 object-cover"
+                  className="w-7 h-7 rounded-full ring-2 ring-sky-500/30 object-cover"
                 />
                 <div className="truncate">
                   <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
@@ -451,7 +440,7 @@ export function Sidebar() {
                 <button
                   onClick={() => openModal('settings')}
                   title="Settings & Export"
-                  className="p-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 rounded-md hover:bg-slate-200/60 dark:hover:bg-slate-800"
+                  className="p-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 rounded-lg hover:bg-white/40 dark:hover:bg-slate-800/50 transition-colors"
                 >
                   <Settings size={15} />
                 </button>
@@ -460,7 +449,7 @@ export function Sidebar() {
                     await logout();
                   }}
                   title="Sign out"
-                  className="p-1.5 text-slate-500 hover:text-red-600 rounded-md hover:bg-red-50 dark:hover:bg-red-950/40"
+                  className="p-1.5 text-slate-500 hover:text-red-500 rounded-lg hover:bg-red-500/10 transition-colors"
                 >
                   <LogOut size={15} />
                 </button>
@@ -469,7 +458,7 @@ export function Sidebar() {
           ) : (
             <button
               onClick={() => openModal('settings')}
-              className="w-full flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold rounded-lg bg-sky-600 hover:bg-sky-500 text-white shadow-sm"
+              className="w-full flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-md shadow-sky-500/25 transition-all"
             >
               Connect GitHub Gist
             </button>

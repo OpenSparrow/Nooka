@@ -1,10 +1,8 @@
-'use client';
-
 import React, { useMemo } from 'react';
 import { useBookmarkStore } from '@/store/useBookmarkStore';
 import { BookmarkCard } from './BookmarkCard';
 import { BookmarkRow } from './BookmarkRow';
-import { Bookmark, Plus, BookmarkX, Trash2 } from 'lucide-react';
+import { Plus, BookmarkX, Trash2 } from 'lucide-react';
 
 export function BookmarkGrid() {
   const {
@@ -22,23 +20,19 @@ export function BookmarkGrid() {
     return new Map(collections.map((c) => [c.id, c]));
   }, [collections]);
 
-  // Compute filtered bookmarks
   const filteredBookmarks = useMemo(() => {
     return bookmarks.filter((bm) => {
-      // 1. Trash filter check
       if (activeFilter.type === 'trash') {
         if (!bm.isTrash) return false;
       } else {
         if (bm.isTrash) return false;
       }
 
-      // 2. View filter
       if (activeFilter.type === 'favorites') {
         if (!bm.isFavorite) return false;
       } else if (activeFilter.type === 'unsorted') {
         if (bm.collectionId !== null) return false;
       } else if (activeFilter.type === 'collection') {
-        // Collect this collection and any nested child collections
         const validCollectionIds = new Set<string>([activeFilter.id]);
         let added = true;
         while (added) {
@@ -55,7 +49,6 @@ export function BookmarkGrid() {
         if (!bm.tags.some((t) => t.toLowerCase() === activeFilter.name.toLowerCase())) return false;
       }
 
-      // 3. Search query filter
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase().trim();
         const matchesTitle = bm.title?.toLowerCase().includes(query);
@@ -72,7 +65,6 @@ export function BookmarkGrid() {
     });
   }, [bookmarks, collections, activeFilter, searchQuery]);
 
-  // Sort bookmarks
   const sortedBookmarks = useMemo(() => {
     const list = [...filteredBookmarks];
     const sortBy = settings.sortBy || 'created_desc';
@@ -93,35 +85,36 @@ export function BookmarkGrid() {
     return list;
   }, [filteredBookmarks, settings.sortBy]);
 
-  // Trash notification banner
   const isTrashView = activeFilter.type === 'trash';
 
   if (sortedBookmarks.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[420px] p-8 text-center">
-        <div className="w-16 h-16 rounded-2xl bg-sky-50 dark:bg-slate-800 flex items-center justify-center text-sky-500 mb-4">
-          <BookmarkX size={32} />
-        </div>
-        <h3 className="text-base font-semibold text-slate-800 dark:text-slate-200 mb-1">
-          {searchQuery ? 'No bookmarks found' : isTrashView ? 'Trash is empty' : 'No bookmarks in this view'}
-        </h3>
-        <p className="text-xs sm:text-sm text-slate-400 max-w-sm mb-5">
-          {searchQuery
-            ? `No bookmarks match "${searchQuery}". Try searching for another term.`
-            : isTrashView
-            ? 'Deleted bookmarks will appear here.'
-            : 'Save your favorite links, articles, and websites to access them anywhere.'}
-        </p>
+      <div className="flex flex-col items-center justify-center min-h-[440px] p-8 text-center">
+        <div className="glass-card p-8 rounded-3xl max-w-sm flex flex-col items-center shadow-lg">
+          <div className="w-16 h-16 rounded-2xl bg-sky-500/15 border border-sky-500/25 flex items-center justify-center text-sky-500 mb-4 shadow-sm">
+            <BookmarkX size={32} />
+          </div>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1.5">
+            {searchQuery ? 'No bookmarks found' : isTrashView ? 'Trash is empty' : 'No bookmarks here'}
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-5 leading-relaxed">
+            {searchQuery
+              ? `No bookmarks match "${searchQuery}". Try a different keyword or tag.`
+              : isTrashView
+              ? 'Bookmarks moved to trash will appear here.'
+              : 'Save links, articles, and dev tools to your private GitHub Gist.'}
+          </p>
 
-        {!isTrashView && !searchQuery && (
-          <button
-            onClick={() => openModal('add_bookmark')}
-            className="inline-flex items-center gap-2 bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs sm:text-sm px-4 py-2 rounded-lg shadow-sm transition-all"
-          >
-            <Plus size={16} />
-            <span>Add Bookmark</span>
-          </button>
-        )}
+          {!isTrashView && !searchQuery && (
+            <button
+              onClick={() => openModal('add_bookmark')}
+              className="inline-flex items-center gap-2 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-md shadow-sky-500/25 transition-all"
+            >
+              <Plus size={16} />
+              <span>Add First Bookmark</span>
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -130,7 +123,7 @@ export function BookmarkGrid() {
     <div className="p-4 sm:p-6 space-y-4">
       {/* Trash notification banner */}
       {isTrashView && (
-        <div className="flex items-center justify-between p-3.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 rounded-xl text-xs sm:text-sm text-red-800 dark:text-red-200">
+        <div className="flex items-center justify-between p-3.5 bg-red-500/10 border border-red-500/25 backdrop-blur-md rounded-2xl text-xs sm:text-sm text-red-700 dark:text-red-300 shadow-xs">
           <div className="flex items-center gap-2">
             <Trash2 size={16} className="text-red-500 flex-shrink-0" />
             <span>Bookmarks in Trash can be restored or permanently removed.</span>
@@ -141,7 +134,7 @@ export function BookmarkGrid() {
                 emptyTrash();
               }
             }}
-            className="font-semibold text-red-600 dark:text-red-400 hover:underline flex-shrink-0 ml-3"
+            className="font-bold text-red-600 dark:text-red-400 hover:underline flex-shrink-0 ml-3"
           >
             Empty Trash
           </button>
@@ -160,7 +153,7 @@ export function BookmarkGrid() {
           ))}
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           {sortedBookmarks.map((bm) => (
             <BookmarkRow
               key={bm.id}

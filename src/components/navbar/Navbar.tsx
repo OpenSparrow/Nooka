@@ -1,5 +1,3 @@
-'use client';
-
 import React from 'react';
 import { useBookmarkStore } from '@/store/useBookmarkStore';
 import {
@@ -7,7 +5,6 @@ import {
   LayoutGrid,
   List,
   Plus,
-  ArrowUpDown,
   RefreshCw,
   Menu,
   Star,
@@ -22,12 +19,10 @@ export function Navbar() {
   const {
     activeFilter,
     collections,
-    tags,
     searchQuery,
     setSearchQuery,
     viewMode,
     setViewMode,
-    settings,
     openModal,
     syncStatus,
     syncWithGist,
@@ -36,7 +31,6 @@ export function Navbar() {
     emptyTrash,
   } = useBookmarkStore();
 
-  // Get display title / icon for active filter
   let viewTitle = 'All Bookmarks';
   let ViewIcon = BookmarkIcon;
 
@@ -62,43 +56,45 @@ export function Navbar() {
   const trashCount = bookmarks.filter((b) => b.isTrash).length;
 
   return (
-    <header className="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between gap-3">
-      {/* Left side: Mobile Toggle & View Title / Breadcrumb */}
-      <div className="flex items-center gap-2.5 min-w-0">
+    <header className="sticky top-0 z-30 glass-panel border-b border-white/50 dark:border-white/10 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 shadow-xs">
+      {/* Left: Mobile Menu & Active View Indicator */}
+      <div className="flex items-center gap-3 min-w-0">
         <button
           onClick={() => setMobileSidebarOpen(true)}
-          className="md:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="md:hidden p-1.5 rounded-xl glass-pill text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
           aria-label="Open navigation menu"
         >
-          <Menu size={19} />
+          <Menu size={18} />
         </button>
 
-        <div className="flex items-center gap-2 min-w-0">
-          <ViewIcon size={18} className="text-sky-500 flex-shrink-0" />
-          <h2 className="font-semibold text-base sm:text-lg text-slate-800 dark:text-slate-100 truncate">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/25 flex items-center justify-center flex-shrink-0">
+            <ViewIcon size={16} />
+          </div>
+          <h2 className="font-bold text-base sm:text-lg text-slate-900 dark:text-white tracking-tight truncate">
             {viewTitle}
           </h2>
         </div>
       </div>
 
-      {/* Middle: Search Bar */}
-      <div className="flex-1 max-w-md mx-2 sm:mx-4">
+      {/* Middle: Glass Search Bar */}
+      <div className="flex-1 max-w-md mx-2 sm:mx-6">
         <div className="relative">
           <Search
-            size={16}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+            size={15}
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
           />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search bookmarks, URLs, tags..."
-            className="w-full bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs sm:text-sm pl-9 pr-8 py-1.5 rounded-lg border border-transparent focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all"
+            className="w-full glass-input text-xs sm:text-sm pl-9 pr-8 py-2 rounded-xl transition-all text-slate-800 dark:text-slate-100"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
             >
               ✕
             </button>
@@ -107,8 +103,7 @@ export function Navbar() {
       </div>
 
       {/* Right Actions */}
-      <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-        {/* Trash Actions */}
+      <div className="flex items-center gap-2 flex-shrink-0">
         {isTrashView && trashCount > 0 && (
           <button
             onClick={() => {
@@ -116,21 +111,21 @@ export function Navbar() {
                 emptyTrash();
               }
             }}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors border border-red-200 dark:border-red-900/50"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-600 dark:text-red-400 bg-red-500/10 hover:bg-red-500/20 rounded-xl border border-red-500/20 transition-all"
           >
             <Trash2 size={13} />
             <span>Empty Trash</span>
           </button>
         )}
 
-        {/* View mode toggle */}
-        <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5 border border-slate-200/60 dark:border-slate-700/60">
+        {/* View Mode Toggle */}
+        <div className="flex items-center glass-pill rounded-xl p-1 border border-white/50 dark:border-white/10">
           <button
             onClick={() => setViewMode('grid')}
             title="Grid View"
-            className={`p-1.5 rounded-md transition-colors ${
+            className={`p-1.5 rounded-lg transition-all ${
               viewMode === 'grid'
-                ? 'bg-white dark:bg-slate-700 text-sky-600 dark:text-sky-400 shadow-xs'
+                ? 'bg-white dark:bg-slate-700/80 text-sky-600 dark:text-sky-400 shadow-sm border border-white/60 dark:border-white/10'
                 : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
@@ -139,9 +134,9 @@ export function Navbar() {
           <button
             onClick={() => setViewMode('list')}
             title="List View"
-            className={`p-1.5 rounded-md transition-colors ${
+            className={`p-1.5 rounded-lg transition-all ${
               viewMode === 'list'
-                ? 'bg-white dark:bg-slate-700 text-sky-600 dark:text-sky-400 shadow-xs'
+                ? 'bg-white dark:bg-slate-700/80 text-sky-600 dark:text-sky-400 shadow-sm border border-white/60 dark:border-white/10'
                 : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
@@ -154,10 +149,10 @@ export function Navbar() {
           onClick={() => syncWithGist(true)}
           disabled={syncStatus === 'syncing'}
           title="Sync with GitHub Gist"
-          className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+          className="p-2 rounded-xl glass-pill text-slate-500 hover:text-sky-600 dark:text-slate-400 dark:hover:text-sky-400 transition-colors"
         >
           <RefreshCw
-            size={16}
+            size={15}
             className={`${syncStatus === 'syncing' ? 'animate-spin text-sky-500' : ''}`}
           />
         </button>
@@ -165,7 +160,7 @@ export function Navbar() {
         {/* Add Bookmark Button */}
         <button
           onClick={() => openModal('add_bookmark')}
-          className="inline-flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs sm:text-sm px-3 sm:px-3.5 py-1.5 rounded-lg shadow-sm shadow-sky-600/20 transition-all hover:shadow"
+          className="inline-flex items-center gap-1.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-xl shadow-md shadow-sky-500/25 transition-all"
         >
           <Plus size={16} />
           <span className="hidden sm:inline">Add Bookmark</span>

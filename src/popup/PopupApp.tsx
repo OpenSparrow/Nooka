@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useBookmarkStore } from '@/store/useBookmarkStore';
-import { Bookmark as BookmarkType, Collection } from '@/types';
+import { Bookmark as BookmarkType } from '@/types';
 import { getFaviconFallback, formatUrl } from '@/lib/utils';
 import {
   Bookmark,
@@ -11,17 +11,15 @@ import {
   ExternalLink,
   Plus,
   Search,
-  Settings,
   RefreshCw,
-  LogOut,
+  ArrowUpRight,
   Sparkles,
-  ArrowUpRight
+  Layers
 } from 'lucide-react';
 
 export function PopupApp() {
   const {
     init,
-    isInitialized,
     isAuthenticated,
     user,
     bookmarks,
@@ -35,11 +33,9 @@ export function PopupApp() {
     loginWithToken,
   } = useBookmarkStore();
 
-  // Active tab state
   const [currentTab, setCurrentTab] = useState<{ url: string; title: string; favicon: string } | null>(null);
   const [existingBookmark, setExistingBookmark] = useState<BookmarkType | null>(null);
 
-  // Form state
   const [title, setTitle] = useState('');
   const [collectionId, setCollectionId] = useState<string>('');
   const [tags, setTags] = useState<string[]>([]);
@@ -47,10 +43,8 @@ export function PopupApp() {
   const [isFavorite, setIsFavorite] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
 
-  // Quick search mode
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Login form
   const [tokenInput, setTokenInput] = useState('');
   const [loginError, setLoginError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
@@ -58,7 +52,6 @@ export function PopupApp() {
   useEffect(() => {
     init();
 
-    // Query active browser tab
     if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query) {
       chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
         const tab = tabs[0];
@@ -73,7 +66,6 @@ export function PopupApp() {
         }
       });
     } else {
-      // Dev mode fallback
       setCurrentTab({
         url: 'https://raindrop.io',
         title: 'Raindrop.io — All-in-one bookmark manager',
@@ -83,7 +75,6 @@ export function PopupApp() {
     }
   }, [init]);
 
-  // Check if active tab is already saved
   useEffect(() => {
     if (currentTab && bookmarks.length > 0) {
       const match = bookmarks.find(
@@ -168,7 +159,6 @@ export function PopupApp() {
     }
   };
 
-  // Filtered search results
   const searchResults = searchQuery.trim()
     ? bookmarks
         .filter(
@@ -182,38 +172,44 @@ export function PopupApp() {
     : [];
 
   return (
-    <div className="w-[380px] min-h-[460px] max-h-[580px] flex flex-col bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs">
-      {/* Top Navigation Bar */}
-      <header className="px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/90">
+    <div className="relative w-[380px] min-h-[470px] max-h-[580px] flex flex-col bg-slate-50/90 dark:bg-slate-950/90 text-slate-800 dark:text-slate-100 text-xs overflow-hidden">
+      {/* Subtle glass background glow orbs */}
+      <div className="absolute -top-10 -right-10 w-36 h-36 bg-sky-400/20 dark:bg-sky-500/15 rounded-full blur-2xl pointer-events-none" />
+      <div className="absolute -bottom-10 -left-10 w-36 h-36 bg-indigo-400/20 dark:bg-indigo-500/15 rounded-full blur-2xl pointer-events-none" />
+
+      {/* Frosted Glass Header */}
+      <header className="relative z-10 px-4 py-3 border-b border-white/40 dark:border-white/10 glass-panel flex items-center justify-between gap-2 shadow-xs">
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-lg bg-sky-500 flex items-center justify-center text-white shadow-xs">
-            <Bookmark size={14} className="fill-white" />
+          <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center text-white shadow-md shadow-sky-500/25 ring-1 ring-white/30">
+            <Bookmark size={15} className="fill-white" />
           </div>
-          <span className="font-bold text-sm tracking-tight text-slate-900 dark:text-white">
-            Nooka
-          </span>
-          <span className="text-[10px] px-1.5 py-0.2 rounded bg-sky-100 dark:bg-sky-950 text-sky-600 dark:text-sky-300 font-medium">
-            Gist
-          </span>
+          <div>
+            <span className="font-bold text-sm tracking-tight text-slate-900 dark:text-white block leading-none">
+              Nooka
+            </span>
+            <span className="text-[10px] text-sky-600 dark:text-sky-400 font-medium">
+              Gist Glass
+            </span>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
             onClick={() => syncWithGist(true)}
             disabled={syncStatus === 'syncing'}
             title="Sync with GitHub Gist"
-            className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            className="p-1.5 rounded-lg glass-pill text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
           >
             <RefreshCw
-              size={14}
+              size={13}
               className={syncStatus === 'syncing' ? 'animate-spin text-sky-500' : ''}
             />
           </button>
 
           <button
             onClick={openManagerTab}
-            title="Open Dashboard"
-            className="flex items-center gap-1 px-2 py-1 bg-sky-600 hover:bg-sky-500 text-white rounded-md text-[11px] font-medium shadow-xs"
+            title="Open Full Dashboard"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-medium text-[11px] shadow-sm shadow-sky-500/20 transition-all"
           >
             <span>Dashboard</span>
             <ArrowUpRight size={12} />
@@ -221,21 +217,21 @@ export function PopupApp() {
         </div>
       </header>
 
-      {/* Quick Search */}
-      <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800">
+      {/* Quick Search Bar */}
+      <div className="relative z-10 px-3.5 py-2.5 border-b border-white/30 dark:border-white/5 bg-white/30 dark:bg-slate-900/30 backdrop-blur-md">
         <div className="relative">
-          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search saved bookmarks..."
-            className="w-full bg-slate-100 dark:bg-slate-800/80 text-xs pl-8 pr-6 py-1.5 rounded-lg border border-transparent focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all"
+            placeholder="Search bookmarks in your Gist..."
+            className="w-full glass-input text-xs pl-8 pr-7 py-1.5 rounded-xl transition-all"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs"
             >
               ✕
             </button>
@@ -243,14 +239,16 @@ export function PopupApp() {
         </div>
       </div>
 
-      {/* Search results overlay if searching */}
+      {/* Search results overlay */}
       {searchQuery.trim() ? (
-        <div className="flex-1 p-3 overflow-y-auto space-y-1.5">
-          <p className="text-[10px] uppercase font-semibold text-slate-400 tracking-wider mb-1">
-            Search Results
+        <div className="relative z-10 flex-1 p-3.5 overflow-y-auto space-y-2">
+          <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+            Matching Bookmarks
           </p>
           {searchResults.length === 0 ? (
-            <p className="text-slate-400 italic py-4 text-center">No bookmarks found</p>
+            <div className="glass-card p-6 rounded-2xl text-center text-slate-400 italic">
+              No matching bookmarks found
+            </div>
           ) : (
             searchResults.map((bm) => (
               <a
@@ -258,90 +256,90 @@ export function PopupApp() {
                 href={bm.url}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-2 p-2 rounded-lg border border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                className="glass-card glass-card-hover flex items-center gap-2.5 p-2.5 rounded-xl transition-all"
               >
                 <img
                   src={bm.favicon || getFaviconFallback(bm.url)}
                   alt=""
-                  className="w-4 h-4 rounded object-contain flex-shrink-0"
+                  className="w-4 h-4 rounded-md object-contain flex-shrink-0"
                 />
                 <div className="flex-1 min-w-0">
-                  <p className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                  <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">
                     {bm.title}
                   </p>
                   <p className="text-[10px] text-slate-400 truncate">{formatUrl(bm.url)}</p>
                 </div>
-                <ExternalLink size={12} className="text-slate-400" />
+                <ExternalLink size={12} className="text-slate-400 flex-shrink-0" />
               </a>
             ))
           )}
         </div>
       ) : !isAuthenticated ? (
-        /* Login Form for extension */
-        <div className="flex-1 p-5 flex flex-col justify-center space-y-4">
-          <div className="text-center space-y-1">
-            <div className="w-10 h-10 rounded-xl bg-sky-500 text-white flex items-center justify-center mx-auto mb-2 shadow-sm">
-              <Bookmark size={20} className="fill-white" />
+        /* Glass Login Form */
+        <div className="relative z-10 flex-1 p-5 flex flex-col justify-center space-y-4">
+          <div className="glass-card p-5 rounded-2xl text-center space-y-3">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-sky-500 to-indigo-500 text-white flex items-center justify-center mx-auto shadow-md shadow-sky-500/30">
+              <Sparkles size={20} />
             </div>
-            <h3 className="font-bold text-sm text-slate-900 dark:text-white">
-              Connect to GitHub Gist
-            </h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
-              Enter a GitHub Personal Access Token with <code className="font-mono text-sky-500">gist</code> scope to enable private sync.
-            </p>
-          </div>
-
-          <form onSubmit={handleTokenLogin} className="space-y-3">
-            {loginError && (
-              <div className="p-2 rounded bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-[11px]">
-                {loginError}
-              </div>
-            )}
             <div>
+              <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+                Connect GitHub Gist
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                Sync bookmarks to your personal private Gist using a Personal Access Token with <code className="text-sky-500 font-mono">gist</code> scope.
+              </p>
+            </div>
+
+            <form onSubmit={handleTokenLogin} className="space-y-3 pt-1">
+              {loginError && (
+                <div className="p-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-[11px]">
+                  {loginError}
+                </div>
+              )}
               <input
                 type="password"
                 required
                 value={tokenInput}
                 onChange={(e) => setTokenInput(e.target.value)}
                 placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
-                className="w-full bg-slate-50 dark:bg-slate-800 text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:outline-none"
+                className="w-full glass-input text-xs px-3 py-2 rounded-xl text-slate-900 dark:text-slate-100"
               />
-            </div>
-            <button
-              type="submit"
-              disabled={isLoggingIn || !tokenInput}
-              className="w-full py-2 bg-sky-600 hover:bg-sky-500 text-white font-medium rounded-lg text-xs shadow-xs transition-all disabled:opacity-50"
-            >
-              {isLoggingIn ? 'Connecting...' : 'Connect GitHub Gist'}
-            </button>
-            <p className="text-[10px] text-slate-400 text-center">
-              Token is saved locally in extension storage and never shared.
-            </p>
-          </form>
+              <button
+                type="submit"
+                disabled={isLoggingIn || !tokenInput}
+                className="w-full py-2.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-semibold rounded-xl text-xs shadow-md shadow-sky-500/25 transition-all disabled:opacity-50"
+              >
+                {isLoggingIn ? 'Connecting...' : 'Connect to Gist'}
+              </button>
+            </form>
+          </div>
         </div>
       ) : (
-        /* Main Quick Save View */
-        <div className="flex-1 p-3.5 space-y-3.5 overflow-y-auto">
+        /* Main Glass Quick Save View */
+        <div className="relative z-10 flex-1 p-3.5 space-y-3 overflow-y-auto">
           {currentTab ? (
             <>
-              {/* Active Tab Preview */}
-              <div className="p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex items-start gap-2.5">
-                <img
-                  src={currentTab.favicon}
-                  alt=""
-                  className="w-5 h-5 rounded object-contain flex-shrink-0 mt-0.5"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = getFaviconFallback(currentTab.url);
-                  }}
-                />
+              {/* Active Tab Glass Preview Card */}
+              <div className="glass-card p-3 rounded-2xl flex items-start gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-white/80 dark:bg-slate-800/80 p-1.5 flex items-center justify-center flex-shrink-0 shadow-xs border border-white/50 dark:border-white/10 mt-0.5">
+                  <img
+                    src={currentTab.favicon}
+                    alt=""
+                    className="w-5 h-5 object-contain"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = getFaviconFallback(currentTab.url);
+                    }}
+                  />
+                </div>
+
                 <div className="min-w-0 flex-1">
                   <input
                     type="text"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    className="w-full bg-transparent font-medium text-slate-900 dark:text-slate-100 text-xs border-b border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-sky-500 focus:outline-none"
+                    className="w-full bg-transparent font-semibold text-slate-900 dark:text-slate-100 text-xs border-b border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-sky-500 focus:outline-none transition-colors"
                   />
-                  <p className="text-[10px] text-slate-400 truncate mt-0.5">
+                  <p className="text-[10px] text-slate-400 truncate mt-0.5 font-medium">
                     {formatUrl(currentTab.url)}
                   </p>
                 </div>
@@ -349,11 +347,11 @@ export function PopupApp() {
                 <button
                   type="button"
                   onClick={() => setIsFavorite(!isFavorite)}
-                  className="p-1 text-slate-300 hover:text-amber-500 dark:text-slate-600 dark:hover:text-amber-400"
+                  className="p-1.5 rounded-xl glass-pill text-slate-300 hover:text-amber-500 dark:text-slate-600 dark:hover:text-amber-400 transition-colors"
                   title={isFavorite ? 'Favorited' : 'Add to favorites'}
                 >
                   <Star
-                    size={16}
+                    size={15}
                     className={isFavorite ? 'text-amber-500 fill-amber-500' : ''}
                   />
                 </button>
@@ -361,18 +359,18 @@ export function PopupApp() {
 
               {/* Collection Selection */}
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1">
-                  <Folder size={12} />
-                  <span>Folder / Collection</span>
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1.5">
+                  <Folder size={12} className="text-sky-500" />
+                  <span>Collection</span>
                 </label>
                 <select
                   value={collectionId}
                   onChange={(e) => setCollectionId(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-800 text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:outline-none"
+                  className="w-full glass-input text-xs px-3 py-2 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none"
                 >
-                  <option value="">Unsorted</option>
+                  <option value="" className="dark:bg-slate-900">Unsorted</option>
                   {collections.map((c) => (
-                    <option key={c.id} value={c.id}>
+                    <option key={c.id} value={c.id} className="dark:bg-slate-900">
                       {c.parentId ? '— ' : ''}
                       {c.name}
                     </option>
@@ -382,21 +380,21 @@ export function PopupApp() {
 
               {/* Tags Input */}
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1">
-                  <TagIcon size={12} />
-                  <span>Tags (press Enter)</span>
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1.5">
+                  <TagIcon size={12} className="text-indigo-500" />
+                  <span>Tags</span>
                 </label>
-                <div className="p-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg flex flex-wrap gap-1 min-h-[34px]">
+                <div className="glass-input p-2 rounded-xl flex flex-wrap gap-1.5 min-h-[38px]">
                   {tags.map((t) => (
                     <span
                       key={t}
-                      className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300"
+                      className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/20 font-medium"
                     >
                       #{t}
                       <button
                         type="button"
                         onClick={() => setTags(tags.filter((x) => x !== t))}
-                        className="hover:text-red-500"
+                        className="hover:text-red-500 ml-0.5"
                       >
                         ×
                       </button>
@@ -407,14 +405,14 @@ export function PopupApp() {
                     value={tagInput}
                     onChange={(e) => setTagInput(e.target.value)}
                     onKeyDown={handleAddTag}
-                    placeholder={tags.length === 0 ? 'tools, web' : ''}
-                    className="bg-transparent text-[11px] text-slate-900 dark:text-slate-100 focus:outline-none flex-1 min-w-[60px]"
+                    placeholder={tags.length === 0 ? 'Type tag and press Enter...' : ''}
+                    className="bg-transparent text-[11px] text-slate-900 dark:text-slate-100 focus:outline-none flex-1 min-w-[70px]"
                   />
                 </div>
 
                 {/* Suggestions */}
                 {availableTags.length > 0 && (
-                  <div className="flex flex-wrap gap-1 mt-1">
+                  <div className="flex flex-wrap gap-1 mt-1.5">
                     {availableTags
                       .filter((t) => !tags.includes(t.name.toLowerCase()))
                       .slice(0, 4)
@@ -423,7 +421,7 @@ export function PopupApp() {
                           type="button"
                           key={t.id}
                           onClick={() => setTags([...tags, t.name.toLowerCase()])}
-                          className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-sky-500"
+                          className="text-[10px] px-2 py-0.5 rounded-lg glass-pill text-slate-500 dark:text-slate-400 hover:text-sky-500"
                         >
                           +{t.name}
                         </button>
@@ -437,10 +435,10 @@ export function PopupApp() {
                 <button
                   type="button"
                   onClick={handleSave}
-                  className={`flex-1 py-2 rounded-lg font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all ${
+                  className={`flex-1 py-2.5 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all ${
                     isSaved
-                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                      : 'bg-sky-600 hover:bg-sky-500 text-white'
+                      ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-emerald-500/25'
+                      : 'bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-sky-500/25'
                   }`}
                 >
                   {isSaved ? <Check size={14} /> : <Plus size={14} />}
@@ -451,7 +449,7 @@ export function PopupApp() {
                   <button
                     type="button"
                     onClick={handleRemove}
-                    className="px-3 py-2 text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg border border-red-200 dark:border-red-900/50"
+                    className="px-3.5 py-2.5 text-xs text-red-600 dark:text-red-400 hover:bg-red-500/10 rounded-xl glass-pill border-red-500/20"
                   >
                     Delete
                   </button>
@@ -466,19 +464,19 @@ export function PopupApp() {
         </div>
       )}
 
-      {/* Footer Bar */}
-      <footer className="px-3.5 py-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between text-[11px] text-slate-400">
+      {/* Glass Footer */}
+      <footer className="relative z-10 px-4 py-2.5 border-t border-white/40 dark:border-white/10 glass-panel flex items-center justify-between text-[11px] text-slate-400">
         {user ? (
-          <span>@{user.login}</span>
+          <span className="truncate max-w-[180px]">Signed in as @{user.login}</span>
         ) : (
-          <span>Offline mode</span>
+          <span>Local offline mode</span>
         )}
 
         <button
           onClick={openManagerTab}
-          className="hover:text-sky-500 underline"
+          className="text-sky-600 dark:text-sky-400 hover:underline font-medium"
         >
-          Full View
+          Open Dashboard →
         </button>
       </footer>
     </div>

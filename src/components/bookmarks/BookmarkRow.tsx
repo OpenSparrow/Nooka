@@ -1,5 +1,3 @@
-'use client';
-
 import React, { useState } from 'react';
 import { Bookmark, Collection } from '@/types';
 import { useBookmarkStore } from '@/store/useBookmarkStore';
@@ -35,10 +33,10 @@ export function BookmarkRow({ bookmark, collection }: BookmarkRowProps) {
   };
 
   return (
-    <div className="group relative bg-white dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-3 hover:border-sky-300 dark:hover:border-sky-800 hover:shadow-xs transition-all">
+    <div className="group relative glass-card glass-card-hover rounded-xl px-4 py-3 flex items-center justify-between gap-3">
       {/* Left: Favicon, Title, Description, Domain */}
       <div className="flex items-center gap-3 min-w-0 flex-1">
-        <div className="w-6 h-6 rounded-md bg-slate-100 dark:bg-slate-700/60 flex items-center justify-center overflow-hidden flex-shrink-0">
+        <div className="w-7 h-7 rounded-xl bg-white/90 dark:bg-slate-800/90 flex items-center justify-center p-1 overflow-hidden flex-shrink-0 border border-white/60 dark:border-white/10 shadow-xs">
           <img
             src={faviconSrc}
             alt=""
@@ -53,17 +51,17 @@ export function BookmarkRow({ bookmark, collection }: BookmarkRowProps) {
               href={bookmark.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-xs sm:text-sm text-slate-800 dark:text-slate-100 hover:text-sky-600 dark:hover:text-sky-400 truncate max-w-sm sm:max-w-md"
+              className="font-semibold text-xs sm:text-sm text-slate-900 dark:text-slate-100 hover:text-sky-600 dark:hover:text-sky-400 truncate max-w-sm sm:max-w-md transition-colors"
             >
               {bookmark.title}
             </a>
-            <span className="text-[11px] text-slate-400 hidden lg:inline">
+            <span className="text-[11px] text-slate-400 hidden lg:inline font-medium">
               ({formatUrl(bookmark.url)})
             </span>
           </div>
 
           {bookmark.description && (
-            <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate max-w-md hidden md:block">
+            <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate max-w-md hidden md:block mt-0.5">
               {bookmark.description}
             </p>
           )}
@@ -72,12 +70,12 @@ export function BookmarkRow({ bookmark, collection }: BookmarkRowProps) {
 
       {/* Center: Tags */}
       {bookmark.tags && bookmark.tags.length > 0 && (
-        <div className="hidden sm:flex items-center gap-1 max-w-xs overflow-hidden">
+        <div className="hidden sm:flex items-center gap-1.5 max-w-xs overflow-hidden">
           {bookmark.tags.slice(0, 3).map((tag) => (
             <button
               key={tag}
               onClick={() => setActiveFilter({ type: 'tag', name: tag })}
-              className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-sky-500 truncate"
+              className="text-[10px] font-medium px-2 py-0.5 rounded-lg glass-pill text-slate-600 dark:text-slate-300 hover:text-sky-500 truncate"
             >
               #{tag}
             </button>
@@ -91,13 +89,13 @@ export function BookmarkRow({ bookmark, collection }: BookmarkRowProps) {
       {/* Right: Collection, Date, and Actions */}
       <div className="flex items-center gap-2 sm:gap-4 flex-shrink-0">
         {/* Collection */}
-        <div className="hidden md:block text-xs text-slate-400 max-w-[100px] truncate">
+        <div className="hidden md:block text-xs text-slate-400 max-w-[110px] truncate">
           {collection ? (
             <button
               onClick={() => setActiveFilter({ type: 'collection', id: collection.id })}
-              className="hover:text-sky-500 truncate flex items-center gap-1"
+              className="hover:text-sky-500 truncate flex items-center gap-1 font-medium"
             >
-              <Folder size={12} className="flex-shrink-0" />
+              <Folder size={12} className="flex-shrink-0 text-sky-500" />
               <span className="truncate">{collection.name}</span>
             </button>
           ) : (
@@ -106,7 +104,7 @@ export function BookmarkRow({ bookmark, collection }: BookmarkRowProps) {
         </div>
 
         {/* Date */}
-        <span className="text-[11px] text-slate-400 hidden xl:inline">
+        <span className="text-[11px] text-slate-400 hidden xl:inline font-medium">
           {formatDate(bookmark.created_at)}
         </span>
 
@@ -115,12 +113,16 @@ export function BookmarkRow({ bookmark, collection }: BookmarkRowProps) {
           {!bookmark.isTrash && (
             <button
               onClick={() => toggleFavorite(bookmark.id)}
-              className="p-1 text-slate-300 hover:text-amber-500 dark:text-slate-600 dark:hover:text-amber-400 rounded"
+              className={`p-1.5 rounded-xl transition-all ${
+                bookmark.isFavorite
+                  ? 'text-amber-500 bg-amber-500/15 border border-amber-500/30'
+                  : 'text-slate-300 dark:text-slate-600 hover:text-amber-500 glass-pill'
+              }`}
               title={bookmark.isFavorite ? 'Remove favorite' : 'Add favorite'}
             >
               <Star
-                size={15}
-                className={bookmark.isFavorite ? 'text-amber-500 fill-amber-500' : ''}
+                size={14}
+                className={bookmark.isFavorite ? 'fill-amber-500' : ''}
               />
             </button>
           )}
@@ -128,9 +130,9 @@ export function BookmarkRow({ bookmark, collection }: BookmarkRowProps) {
           <button
             onClick={copyUrl}
             title={copied ? 'Copied!' : 'Copy link'}
-            className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded"
+            className="p-1.5 rounded-xl glass-pill text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
           >
-            {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
+            {copied ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
           </button>
 
           {!bookmark.isTrash ? (
@@ -138,16 +140,16 @@ export function BookmarkRow({ bookmark, collection }: BookmarkRowProps) {
               <button
                 onClick={() => openModal('edit_bookmark', bookmark)}
                 title="Edit bookmark"
-                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded"
+                className="p-1.5 rounded-xl glass-pill text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
               >
-                <Edit2 size={14} />
+                <Edit2 size={13} />
               </button>
               <button
                 onClick={() => deleteBookmark(bookmark.id)}
                 title="Move to trash"
-                className="p-1 text-slate-400 hover:text-red-500 rounded"
+                className="p-1.5 rounded-xl glass-pill text-slate-400 hover:text-red-500 transition-colors"
               >
-                <Trash2 size={14} />
+                <Trash2 size={13} />
               </button>
             </>
           ) : (
@@ -155,9 +157,9 @@ export function BookmarkRow({ bookmark, collection }: BookmarkRowProps) {
               <button
                 onClick={() => restoreBookmark(bookmark.id)}
                 title="Restore bookmark"
-                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded"
+                className="p-1.5 rounded-xl glass-pill text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
               >
-                <RotateCcw size={14} />
+                <RotateCcw size={13} />
               </button>
               <button
                 onClick={() => {
@@ -166,9 +168,9 @@ export function BookmarkRow({ bookmark, collection }: BookmarkRowProps) {
                   }
                 }}
                 title="Delete permanently"
-                className="p-1 text-slate-400 hover:text-red-500 rounded"
+                className="p-1.5 rounded-xl glass-pill text-slate-400 hover:text-red-500 transition-colors"
               >
-                <Trash2 size={14} />
+                <Trash2 size={13} />
               </button>
             </>
           )}

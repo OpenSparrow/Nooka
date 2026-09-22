@@ -1,5 +1,3 @@
-'use client';
-
 import React, { useState, useEffect } from 'react';
 import { useBookmarkStore } from '@/store/useBookmarkStore';
 import { Collection } from '@/types';
@@ -30,16 +28,16 @@ const ICONS = [
 ];
 
 const COLORS = [
-  '#3b82f6', // Blue
-  '#06b6d4', // Cyan
-  '#10b981', // Emerald
-  '#84cc16', // Lime
-  '#eab308', // Yellow
-  '#f97316', // Orange
-  '#ef4444', // Red
-  '#ec4899', // Pink
-  '#8b5cf6', // Violet
-  '#64748b', // Slate
+  '#3b82f6',
+  '#06b6d4',
+  '#10b981',
+  '#84cc16',
+  '#eab308',
+  '#f97316',
+  '#ef4444',
+  '#ec4899',
+  '#8b5cf6',
+  '#64748b',
 ];
 
 export function CollectionModal() {
@@ -78,11 +76,9 @@ export function CollectionModal() {
 
   if (!isOpen) return null;
 
-  // Prevent selecting self or descendant as parent in edit mode
   const validParents = collections.filter((c) => {
     if (!isEditing || !editingCollection) return true;
     if (c.id === editingCollection.id) return false;
-    // Prevent descendant loops
     let curr: Collection | undefined = c;
     while (curr && curr.parentId) {
       if (curr.parentId === editingCollection.id) return false;
@@ -113,40 +109,40 @@ export function CollectionModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-md">
+      <div className="glass-modal rounded-3xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        <div className="px-6 py-4 border-b border-white/50 dark:border-white/10 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
             <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-white"
+              className="w-8 h-8 rounded-xl flex items-center justify-center text-white shadow-md ring-1 ring-white/50"
               style={{ backgroundColor: color }}
             >
               <FolderTree size={18} />
             </div>
-            <h3 className="font-semibold text-slate-900 dark:text-white text-base">
+            <h3 className="font-bold text-slate-900 dark:text-white text-base">
               {isEditing ? 'Edit Collection' : 'Create Collection'}
             </h3>
           </div>
           <button
             onClick={closeModal}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="p-1.5 rounded-xl glass-pill text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
           >
-            <X size={18} />
+            <X size={17} />
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-xs">
+            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs font-medium">
               {error}
             </div>
           )}
 
           {/* Name */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
               Collection Name <span className="text-red-500">*</span>
             </label>
             <input
@@ -155,24 +151,24 @@ export function CollectionModal() {
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Design Resources, Tutorials"
-              className="w-full bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 text-sm px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:outline-none"
+              placeholder="e.g. Design Systems, Dev Tools"
+              className="w-full glass-input text-sm px-3.5 py-2.5 rounded-xl text-slate-900 dark:text-slate-100"
             />
           </div>
 
           {/* Parent Collection for Nesting */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Parent Collection (Optional - for nesting)
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              Parent Folder (Optional for nesting)
             </label>
             <select
               value={parentId}
               onChange={(e) => setParentId(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 text-sm px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:outline-none"
+              className="w-full glass-input text-sm px-3.5 py-2.5 rounded-xl text-slate-900 dark:text-slate-100"
             >
-              <option value="">None (Top-level Collection)</option>
+              <option value="" className="dark:bg-slate-900">None (Top-level Collection)</option>
               {validParents.map((col) => (
-                <option key={col.id} value={col.id}>
+                <option key={col.id} value={col.id} className="dark:bg-slate-900">
                   {col.name}
                 </option>
               ))}
@@ -181,8 +177,8 @@ export function CollectionModal() {
 
           {/* Color Picker */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
-              Color Tag
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
+              Color Accent
             </label>
             <div className="flex items-center gap-2 flex-wrap">
               {COLORS.map((c) => (
@@ -191,7 +187,9 @@ export function CollectionModal() {
                   key={c}
                   onClick={() => setColor(c)}
                   className={`w-7 h-7 rounded-full transition-transform ${
-                    color === c ? 'scale-125 ring-2 ring-offset-2 ring-slate-800 dark:ring-white' : 'hover:scale-110'
+                    color === c
+                      ? 'scale-125 ring-2 ring-offset-2 ring-sky-500 shadow-md'
+                      : 'hover:scale-110 opacity-80 hover:opacity-100'
                   }`}
                   style={{ backgroundColor: c }}
                 />
@@ -201,7 +199,7 @@ export function CollectionModal() {
 
           {/* Icon Picker */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
               Icon
             </label>
             <div className="grid grid-cols-5 gap-2">
@@ -213,10 +211,10 @@ export function CollectionModal() {
                     type="button"
                     key={item.name}
                     onClick={() => setIcon(item.name)}
-                    className={`p-2.5 rounded-lg border flex items-center justify-center transition-colors ${
+                    className={`p-2.5 rounded-xl flex items-center justify-center transition-all ${
                       isSelected
-                        ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400'
-                        : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400'
+                        ? 'bg-sky-500/20 text-sky-600 dark:text-sky-400 border border-sky-500/40 shadow-xs'
+                        : 'glass-pill text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                     }`}
                   >
                     <ItemIcon size={18} />
@@ -227,17 +225,17 @@ export function CollectionModal() {
           </div>
 
           {/* Buttons */}
-          <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="pt-4 flex items-center justify-end gap-2.5 border-t border-white/50 dark:border-white/10">
             <button
               type="button"
               onClick={closeModal}
-              className="px-4 py-2 text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+              className="px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 glass-pill rounded-xl transition-all"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-xs sm:text-sm font-medium bg-sky-600 hover:bg-sky-500 text-white rounded-lg shadow-sm transition-all"
+              className="px-5 py-2 text-xs sm:text-sm font-semibold bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white rounded-xl shadow-md shadow-sky-500/25 transition-all"
             >
               {isEditing ? 'Save Changes' : 'Create Collection'}
             </button>

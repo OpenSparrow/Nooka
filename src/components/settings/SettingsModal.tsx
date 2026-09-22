@@ -1,5 +1,3 @@
-'use client';
-
 import React, { useState, useRef } from 'react';
 import { useBookmarkStore } from '@/store/useBookmarkStore';
 import {
@@ -52,14 +50,12 @@ export function SettingsModal() {
 
   if (activeModal !== 'settings') return null;
 
-  // Change setting helper
   const updateSetting = <K extends keyof typeof settings>(key: K, value: (typeof settings)[K]) => {
     useBookmarkStore.setState((state) => ({
       settings: { ...state.settings, [key]: value },
     }));
   };
 
-  // Export JSON
   const handleExportJSON = () => {
     const data = exportData();
     const jsonString = JSON.stringify(data, null, 2);
@@ -72,7 +68,6 @@ export function SettingsModal() {
     URL.revokeObjectURL(url);
   };
 
-  // Export HTML (Browser Netscape format)
   const handleExportHTML = () => {
     const htmlString = exportToNetscapeHTML(bookmarks, collections);
     const blob = new Blob([htmlString], { type: 'text/html' });
@@ -84,7 +79,6 @@ export function SettingsModal() {
     URL.revokeObjectURL(url);
   };
 
-  // Import JSON
   const handleJSONFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -113,7 +107,6 @@ export function SettingsModal() {
     }
   };
 
-  // Import HTML
   const handleHTMLFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -146,57 +139,57 @@ export function SettingsModal() {
   const sizeKB = (totalBytes / 1024).toFixed(1);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-md">
+      <div className="glass-modal rounded-3xl max-w-xl w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div className="px-6 py-4.5 border-b border-white/50 dark:border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-sky-100 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center">
-              <SettingsIcon size={18} />
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center shadow-md shadow-sky-500/25">
+              <SettingsIcon size={17} />
             </div>
-            <h3 className="font-semibold text-slate-900 dark:text-white text-base">
+            <h3 className="font-bold text-slate-900 dark:text-white text-base">
               Settings & Preferences
             </h3>
           </div>
           <button
             onClick={closeModal}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="p-1.5 rounded-xl glass-pill text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
           >
-            <X size={18} />
+            <X size={17} />
           </button>
         </div>
 
         {/* Tab switcher */}
-        <div className="flex border-b border-slate-100 dark:border-slate-800 px-6 bg-slate-50/50 dark:bg-slate-900/50">
+        <div className="flex border-b border-white/40 dark:border-white/5 px-6 bg-white/20 dark:bg-slate-900/30">
           <button
             onClick={() => setActiveTab('general')}
-            className={`py-2.5 px-3 text-xs sm:text-sm font-medium border-b-2 transition-colors ${
+            className={`py-3 px-3.5 text-xs sm:text-sm font-semibold border-b-2 transition-all ${
               activeTab === 'general'
                 ? 'border-sky-500 text-sky-600 dark:text-sky-400'
-                : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
             General & Theme
           </button>
           <button
             onClick={() => setActiveTab('import_export')}
-            className={`py-2.5 px-3 text-xs sm:text-sm font-medium border-b-2 transition-colors ${
+            className={`py-3 px-3.5 text-xs sm:text-sm font-semibold border-b-2 transition-all ${
               activeTab === 'import_export'
                 ? 'border-sky-500 text-sky-600 dark:text-sky-400'
-                : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
             Import & Export
           </button>
           <button
             onClick={() => setActiveTab('account')}
-            className={`py-2.5 px-3 text-xs sm:text-sm font-medium border-b-2 transition-colors ${
+            className={`py-3 px-3.5 text-xs sm:text-sm font-semibold border-b-2 transition-all ${
               activeTab === 'account'
                 ? 'border-sky-500 text-sky-600 dark:text-sky-400'
-                : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
-            GitHub Account & Storage
+            GitHub Account & Gist
           </button>
         </div>
 
@@ -206,17 +199,17 @@ export function SettingsModal() {
             <>
               {/* Theme Section */}
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2.5">
                   Theme
                 </label>
                 <div className="grid grid-cols-3 gap-3">
                   <button
                     type="button"
                     onClick={() => updateSetting('theme', 'light')}
-                    className={`flex items-center justify-center gap-2 p-3 rounded-xl border text-xs sm:text-sm font-medium transition-all ${
+                    className={`flex items-center justify-center gap-2 p-3 rounded-2xl border text-xs sm:text-sm font-semibold transition-all ${
                       settings.theme === 'light'
-                        ? 'border-sky-500 bg-sky-50/50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 shadow-xs'
-                        : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                        ? 'border-sky-500 bg-sky-500/15 text-sky-600 dark:text-sky-400 shadow-sm'
+                        : 'glass-card text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                     }`}
                   >
                     <Sun size={16} />
@@ -226,10 +219,10 @@ export function SettingsModal() {
                   <button
                     type="button"
                     onClick={() => updateSetting('theme', 'dark')}
-                    className={`flex items-center justify-center gap-2 p-3 rounded-xl border text-xs sm:text-sm font-medium transition-all ${
+                    className={`flex items-center justify-center gap-2 p-3 rounded-2xl border text-xs sm:text-sm font-semibold transition-all ${
                       settings.theme === 'dark'
-                        ? 'border-sky-500 bg-sky-50/50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 shadow-xs'
-                        : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                        ? 'border-sky-500 bg-sky-500/15 text-sky-600 dark:text-sky-400 shadow-sm'
+                        : 'glass-card text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                     }`}
                   >
                     <Moon size={16} />
@@ -239,10 +232,10 @@ export function SettingsModal() {
                   <button
                     type="button"
                     onClick={() => updateSetting('theme', 'system')}
-                    className={`flex items-center justify-center gap-2 p-3 rounded-xl border text-xs sm:text-sm font-medium transition-all ${
+                    className={`flex items-center justify-center gap-2 p-3 rounded-2xl border text-xs sm:text-sm font-semibold transition-all ${
                       settings.theme === 'system'
-                        ? 'border-sky-500 bg-sky-50/50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 shadow-xs'
-                        : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                        ? 'border-sky-500 bg-sky-500/15 text-sky-600 dark:text-sky-400 shadow-sm'
+                        : 'glass-card text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                     }`}
                   >
                     <Laptop size={16} />
@@ -253,30 +246,30 @@ export function SettingsModal() {
 
               {/* Default Sort */}
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
                   Sort Bookmarks By
                 </label>
                 <select
                   value={settings.sortBy || 'created_desc'}
                   onChange={(e) => updateSetting('sortBy', e.target.value as any)}
-                  className="w-full bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 text-sm px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:outline-none"
+                  className="w-full glass-input text-sm px-3.5 py-2.5 rounded-xl text-slate-900 dark:text-slate-100"
                 >
-                  <option value="created_desc">Date Added (Newest First)</option>
-                  <option value="created_asc">Date Added (Oldest First)</option>
-                  <option value="title_asc">Title (A to Z)</option>
-                  <option value="title_desc">Title (Z to A)</option>
+                  <option value="created_desc" className="dark:bg-slate-900">Date Added (Newest First)</option>
+                  <option value="created_asc" className="dark:bg-slate-900">Date Added (Oldest First)</option>
+                  <option value="title_asc" className="dark:bg-slate-900">Title (A to Z)</option>
+                  <option value="title_desc" className="dark:bg-slate-900">Title (Z to A)</option>
                 </select>
               </div>
 
               {/* Sync Controls */}
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
+              <div className="pt-3 border-t border-white/50 dark:border-white/10 space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h4 className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                       Automatic GitHub Gist Sync
                     </h4>
-                    <p className="text-xs text-slate-400">
-                      Automatically syncs your bookmarks when edits are made while online.
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Sync bookmarks to your Gist automatically when edits are made while online.
                     </p>
                   </div>
                   <input
@@ -287,20 +280,20 @@ export function SettingsModal() {
                   />
                 </div>
 
-                <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs">
+                <div className="glass-card flex items-center justify-between p-3.5 rounded-2xl text-xs">
                   <div className="flex items-center gap-2">
                     <RefreshCw
                       size={14}
                       className={syncStatus === 'syncing' ? 'animate-spin text-sky-500' : 'text-emerald-500'}
                     />
-                    <span className="text-slate-600 dark:text-slate-300">
+                    <span className="text-slate-600 dark:text-slate-300 font-medium">
                       Last Synced: {lastSyncedAt ? formatDate(lastSyncedAt) : 'Never'}
                     </span>
                   </div>
                   <button
                     onClick={() => syncWithGist(true)}
                     disabled={syncStatus === 'syncing'}
-                    className="px-2.5 py-1 bg-sky-600 hover:bg-sky-500 text-white font-medium rounded-md shadow-xs disabled:opacity-50"
+                    className="px-3 py-1.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-semibold rounded-lg shadow-sm disabled:opacity-50"
                   >
                     Sync Now
                   </button>
@@ -310,13 +303,13 @@ export function SettingsModal() {
           )}
 
           {activeTab === 'import_export' && (
-            <div className="space-y-5">
+            <div className="space-y-4">
               {importStatus && (
                 <div
-                  className={`p-3 rounded-xl text-xs flex items-start gap-2 ${
+                  className={`p-3.5 rounded-2xl text-xs flex items-start gap-2.5 ${
                     importStatus.type === 'success'
-                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                      : 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800'
+                      ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-red-500/15 border border-red-500/30 text-red-700 dark:text-red-300'
                   }`}
                 >
                   {importStatus.type === 'success' ? (
@@ -324,19 +317,21 @@ export function SettingsModal() {
                   ) : (
                     <AlertCircle size={16} className="flex-shrink-0 mt-0.5 text-red-500" />
                   )}
-                  <span>{importStatus.message}</span>
+                  <span className="font-medium">{importStatus.message}</span>
                 </div>
               )}
 
               {/* Browser Bookmarks Import (HTML) */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-2">
+              <div className="glass-card p-4.5 rounded-2xl space-y-2.5">
                 <div className="flex items-center gap-2">
-                  <Globe size={18} className="text-sky-500" />
-                  <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                  <div className="w-7 h-7 rounded-xl bg-sky-500/15 text-sky-600 flex items-center justify-center">
+                    <Globe size={16} />
+                  </div>
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     Import Browser Bookmarks
                   </h4>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                   Import bookmarks and folders exported from Chrome, Firefox, Safari, Edge, or Raindrop.io (HTML file format).
                 </p>
 
@@ -352,14 +347,14 @@ export function SettingsModal() {
                   <button
                     onClick={() => htmlFileInputRef.current?.click()}
                     disabled={isImporting}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-medium shadow-xs disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white rounded-xl text-xs font-semibold shadow-sm disabled:opacity-50"
                   >
                     <Upload size={13} />
                     <span>Upload Bookmarks HTML</span>
                   </button>
                   <button
                     onClick={handleExportHTML}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 rounded-lg text-xs font-medium"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 glass-pill text-slate-700 dark:text-slate-200 hover:text-sky-500 rounded-xl text-xs font-semibold"
                   >
                     <Download size={13} />
                     <span>Export as HTML</span>
@@ -368,14 +363,16 @@ export function SettingsModal() {
               </div>
 
               {/* JSON Backup & Restore */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-2">
+              <div className="glass-card p-4.5 rounded-2xl space-y-2.5">
                 <div className="flex items-center gap-2">
-                  <FileCode size={18} className="text-violet-500" />
-                  <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                  <div className="w-7 h-7 rounded-xl bg-violet-500/15 text-violet-600 flex items-center justify-center">
+                    <FileCode size={16} />
+                  </div>
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     JSON Backup & Sync Format
                   </h4>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                   Export or import your complete database matching the private GitHub Gist format (`nooka-bookmarks.json`).
                 </p>
 
@@ -391,14 +388,14 @@ export function SettingsModal() {
                   <button
                     onClick={() => jsonFileInputRef.current?.click()}
                     disabled={isImporting}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-violet-600 hover:bg-violet-500 text-white rounded-lg text-xs font-medium shadow-xs disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-400 hover:to-purple-500 text-white rounded-xl text-xs font-semibold shadow-sm disabled:opacity-50"
                   >
                     <Upload size={13} />
                     <span>Import JSON</span>
                   </button>
                   <button
                     onClick={handleExportJSON}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 rounded-lg text-xs font-medium"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 glass-pill text-slate-700 dark:text-slate-200 hover:text-violet-500 rounded-xl text-xs font-semibold"
                   >
                     <Download size={13} />
                     <span>Export JSON</span>
@@ -409,22 +406,22 @@ export function SettingsModal() {
           )}
 
           {activeTab === 'account' && (
-            <div className="space-y-5">
+            <div className="space-y-4">
               {/* GitHub Profile Card */}
               {user ? (
-                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3 min-w-0">
+                <div className="glass-card p-4.5 rounded-2xl flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
                     <img
                       src={user.avatar_url}
                       alt={user.login}
-                      className="w-12 h-12 rounded-full ring-2 ring-sky-500/30 object-cover flex-shrink-0"
+                      className="w-12 h-12 rounded-2xl ring-2 ring-sky-500/30 object-cover flex-shrink-0 shadow-sm"
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <h4 className="font-semibold text-sm text-slate-900 dark:text-slate-100 truncate">
+                        <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
                           {user.name || user.login}
                         </h4>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-sky-600 dark:text-sky-300 uppercase font-bold">
+                        <span className="text-[10px] px-2 py-0.5 rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400 uppercase font-bold border border-sky-500/25">
                           {user.auth_type || 'GitHub'}
                         </span>
                       </div>
@@ -433,7 +430,7 @@ export function SettingsModal() {
                         href={user.html_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-xs text-sky-600 dark:text-sky-400 hover:underline mt-1"
+                        className="inline-flex items-center gap-1 text-xs text-sky-600 dark:text-sky-400 hover:underline mt-1 font-medium"
                       >
                         <span>View GitHub Profile</span>
                         <ExternalLink size={11} />
@@ -445,24 +442,24 @@ export function SettingsModal() {
                     onClick={async () => {
                       await logout();
                     }}
-                    className="px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg border border-red-200 dark:border-red-900/50 flex-shrink-0"
+                    className="px-3.5 py-2 text-xs text-red-600 dark:text-red-400 hover:bg-red-500/10 rounded-xl glass-pill border-red-500/20 font-semibold flex-shrink-0"
                   >
                     Disconnect
                   </button>
                 </div>
               ) : (
-                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30 space-y-3">
+                <div className="glass-card p-5 rounded-2xl space-y-3.5">
                   <div>
-                    <h4 className="font-semibold text-sm text-slate-900 dark:text-slate-100">
+                    <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100">
                       Connect GitHub Gist Sync
                     </h4>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      Sync your bookmarks directly to your private GitHub Gist using a Personal Access Token with <code className="font-mono text-sky-500">gist</code> scope.
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                      Sync bookmarks directly to your private GitHub Gist using a Personal Access Token with <code className="font-mono text-sky-500">gist</code> scope.
                     </p>
                   </div>
 
                   {patError && (
-                    <div className="p-2 rounded bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-xs">
+                    <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs">
                       {patError}
                     </div>
                   )}
@@ -473,7 +470,7 @@ export function SettingsModal() {
                       value={patToken}
                       onChange={(e) => setPatToken(e.target.value)}
                       placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
-                      className="flex-1 bg-white dark:bg-slate-900 text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:outline-none"
+                      className="flex-1 glass-input text-xs px-3.5 py-2.5 rounded-xl text-slate-900 dark:text-slate-100"
                     />
                     <button
                       onClick={async () => {
@@ -487,7 +484,7 @@ export function SettingsModal() {
                         }
                       }}
                       disabled={isLoggingIn || !patToken.trim()}
-                      className="px-3.5 py-2 bg-sky-600 hover:bg-sky-500 text-white font-medium rounded-lg text-xs shadow-xs disabled:opacity-50"
+                      className="px-4 py-2.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-semibold rounded-xl text-xs shadow-md shadow-sky-500/25 disabled:opacity-50"
                     >
                       {isLoggingIn ? 'Connecting...' : 'Connect'}
                     </button>
@@ -499,7 +496,7 @@ export function SettingsModal() {
                       href="https://github.com/settings/tokens/new?scopes=gist,read:user&description=Nooka+Bookmark+Manager"
                       target="_blank"
                       rel="noreferrer"
-                      className="text-sky-600 dark:text-sky-400 hover:underline"
+                      className="text-sky-600 dark:text-sky-400 hover:underline font-medium"
                     >
                       GitHub Developer Settings
                     </a>
@@ -508,19 +505,19 @@ export function SettingsModal() {
               )}
 
               {/* Data Ownership & Gist Details */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
-                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
+              <div className="glass-card p-4.5 rounded-2xl space-y-2.5">
+                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-sm">
                   <ShieldCheck size={18} />
-                  <h4 className="text-sm font-semibold">User Data Ownership</h4>
+                  <h4>User Data Ownership</h4>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                   Every bookmark and collection is stored in a private GitHub Gist in your own account.
-                  Nooka never stores your data on external databases. If you stop using Nooka, your data remains safely in your GitHub account.
+                  Nooka never stores your data on external databases.
                 </p>
 
                 {user?.gist_id && (
-                  <div className="pt-2 flex items-center justify-between text-xs">
-                    <span className="text-slate-500">Gist ID: <code className="text-slate-700 dark:text-slate-300 font-mono text-[11px]">{user.gist_id}</code></span>
+                  <div className="pt-2 flex items-center justify-between text-xs font-medium border-t border-white/40 dark:border-white/5">
+                    <span className="text-slate-500">Gist ID: <code className="text-slate-800 dark:text-slate-200 font-mono text-[11px]">{user.gist_id}</code></span>
                     {user.gist_url && (
                       <a
                         href={user.gist_url}
@@ -537,38 +534,38 @@ export function SettingsModal() {
               </div>
 
               {/* Storage Stats */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+              <div className="glass-card p-4.5 rounded-2xl space-y-3">
                 <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                  <Database size={16} />
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <Database size={16} className="text-sky-500" />
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                     Storage Statistics
                   </h4>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800">
-                    <p className="text-base font-bold text-slate-800 dark:text-slate-200">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+                  <div className="p-3 rounded-xl bg-white/40 dark:bg-slate-800/40 border border-white/50 dark:border-white/5">
+                    <p className="text-lg font-extrabold text-slate-900 dark:text-white">
                       {bookmarks.filter((b) => !b.isTrash).length}
                     </p>
-                    <p className="text-[10px] text-slate-400">Bookmarks</p>
+                    <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Bookmarks</p>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800">
-                    <p className="text-base font-bold text-slate-800 dark:text-slate-200">
+                  <div className="p-3 rounded-xl bg-white/40 dark:bg-slate-800/40 border border-white/50 dark:border-white/5">
+                    <p className="text-lg font-extrabold text-slate-900 dark:text-white">
                       {collections.length}
                     </p>
-                    <p className="text-[10px] text-slate-400">Collections</p>
+                    <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Collections</p>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800">
-                    <p className="text-base font-bold text-slate-800 dark:text-slate-200">
+                  <div className="p-3 rounded-xl bg-white/40 dark:bg-slate-800/40 border border-white/50 dark:border-white/5">
+                    <p className="text-lg font-extrabold text-slate-900 dark:text-white">
                       {tags.length}
                     </p>
-                    <p className="text-[10px] text-slate-400">Tags</p>
+                    <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Tags</p>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800">
-                    <p className="text-base font-bold text-slate-800 dark:text-slate-200">
+                  <div className="p-3 rounded-xl bg-white/40 dark:bg-slate-800/40 border border-white/50 dark:border-white/5">
+                    <p className="text-lg font-extrabold text-slate-900 dark:text-white">
                       {sizeKB} KB
                     </p>
-                    <p className="text-[10px] text-slate-400">Gist Size</p>
+                    <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Gist Size</p>
                   </div>
                 </div>
               </div>
