@@ -1,0 +1,51 @@
+{
+  "manifest_version": 3,
+  "name": "Nooka — Bookmark Manager",
+  "version": "1.0.0",
+  "description": "Raindrop.io-inspired bookmark manager with private GitHub Gist sync and offline cache.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "tabs",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "*://api.github.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Save to Nooka",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "options_page": "manager.html",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+S",
+        "mac": "Command+Shift+S"
+      },
+      "description": "Open Nooka Bookmark Popup"
+    }
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "nooka@bookmark-manager.local",
+      "strict_min_version": "109.0"
+    }
+  }
+}

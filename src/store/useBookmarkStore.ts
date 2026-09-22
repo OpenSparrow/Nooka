@@ -1,0 +1,618 @@
+import { create } from 'zustand';
+import { Bookmark, Collection, Tag, UserSettings, UserProfile, SyncStatus, ViewFilter, GistData } from '@/types';
+import {
+  loadCachedData,
+  saveToCache,
+  getAuthToken,
+  setAuthToken,
+  getUserProfile,
+  setUserProfile,
+  getGistId,
+  setGistId,
+  clearAllStorage,
+} from '@/lib/storage';
+import {
+  fetchGitHubUser,
+  findOrCreateBookmarksGist,
+  fetchGistContent,
+  updateGistContent,
+} from '@/lib/github';
+import { generateId } from '@/lib/utils';
+
+interface BookmarkStore {
+  // Auth
+  user: UserProfile | null;
+  token: string | null;
+  gistId: string | null;
+  isAuthenticated: boolean;
+  isInitialized: boolean;
+
+  // Data
+  bookmarks: Bookmark[];
+  collections: Collection[];
+  tags: Tag[];
+  settings: UserSettings;
+
+  // Sync state
+  syncStatus: SyncStatus;
+  lastSyncedAt: string | null;
+  hasUnsyncedChanges: boolean;
+
+  // UI state
+  activeFilter: ViewFilter;
+  searchQuery: string;
+  viewMode: 'grid' | 'list';
+  isMobileSidebarOpen: boolean;
+
+  // Modals
+  activeModal: 'add_bookmark' | 'edit_bookmark' | 'add_collection' | 'edit_collection' | 'settings' | null;
+  editingBookmark: Bookmark | null;
+  editingCollection: Collection | null;
+
+  // Lifecycle & Auth actions
+  init: () => Promise<void>;
+  loginWithToken: (token: string) => Promise<{ success: boolean; error?: string }>;
+  logout: () => Promise<void>;
+
+  // Navigation & Search
+  setSearchQuery: (query: string) => void;
+  setActiveFilter: (filter: ViewFilter) => void;
+  setViewMode: (mode: 'grid' | 'list') => void;
+  setMobileSidebarOpen: (open: boolean) => void;
+  openModal: (modal: BookmarkStore['activeModal'], payload?: Bookmark | Collection) => void;
+  closeModal: () => void;
+
+  // Bookmarks CRUD
+  addBookmark: (data: Omit<Bookmark, 'id' | 'created_at' | 'updated_at' | 'isFavorite' | 'isTrash'> & { isFavorite?: boolean }) => Promise<Bookmark>;
+  updateBookmark: (id: string, updates: Partial<Bookmark>) => Promise<void>;
+  deleteBookmark: (id: string, permanent?: boolean) => Promise<void>;
+  restoreBookmark: (id: string) => Promise<void>;
+  emptyTrash: () => Promise<void>;
+  toggleFavorite: (id: string) => Promise<void>;
+
+  // Collections CRUD
+  addCollection: (name: string, parentId?: string | null, icon?: string, color?: string) => Promise<Collection>;
+  updateCollection: (id: string, updates: Partial<Collection>) => Promise<void>;
+  deleteCollection: (id: string) => Promise<void>;
+
+  // Tags CRUD
+  addTag: (name: string, color?: string) => Promise<Tag>;
+  deleteTag: (name: string) => Promise<void>;
+
+  // Sync & Backup
+  syncWithGist: (forcePush?: boolean) => Promise<void>;
+  importData: (imported: Partial<GistData>, overwrite?: boolean) => Promise<void>;
+  exportData: () => GistData;
+}
+
+let syncDebounceTimer: NodeJS.Timeout | null = null;
+
+export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
+  user: null,
+  token: null,
+  gistId: null,
+  isAuthenticated: false,
+  isInitialized: false,
+
+  bookmarks: [],
+  collections: [],
+  tags: [],
+  settings: {
+    theme: 'system',
+    defaultView: 'grid',
+    autoSync: true,
+    sortBy: 'created_desc',
+  },
+
+  syncStatus: 'idle',
+  lastSyncedAt: null,
+  hasUnsyncedChanges: false,
+
+  activeFilter: { type: 'all' },
+  searchQuery: '',
+  viewMode: 'grid',
+  isMobileSidebarOpen: false,
+
+  activeModal: null,
+  editingBookmark: null,
+  editingCollection: null,
+
+  setSearchQuery: (searchQuery) => set({ searchQuery }),
+  setActiveFilter: (activeFilter) => set({ activeFilter, isMobileSidebarOpen: false }),
+  setViewMode: (viewMode) => set({ viewMode }),
+  setMobileSidebarOpen: (isMobileSidebarOpen) => set({ isMobileSidebarOpen }),
+
+  openModal: (modal, payload) => {
+    if (modal === 'edit_bookmark') {
+      set({ activeModal: modal, editingBookmark: payload as Bookmark });
+    } else if (modal === 'edit_collection') {
+      set({ activeModal: modal, editingCollection: payload as Collection });
+    } else {
+      set({ activeModal: modal, editingBookmark: null, editingCollection: null });
+    }
+  },
+
+  closeModal: () => set({ activeModal: null, editingBookmark: null, editingCollection: null }),
+
+  init: async () => {
+    // 1. Online / offline listeners
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => {
+        set({ syncStatus: 'idle' });
+        if (get().hasUnsyncedChanges && get().isAuthenticated) {
+          get().syncWithGist();
+        }
+      });
+      window.addEventListener('offline', () => {
+        set({ syncStatus: 'offline' });
+      });
+    }
+
+    // 2. Load local cache immediately for instant display
+    const cached = await loadCachedData();
+    if (cached) {
+      set({
+        bookmarks: cached.bookmarks || [],
+        collections: cached.collections || [],
+        tags: cached.tags || [],
+        lastSyncedAt: cached.last_updated,
+        settings: { ...get().settings, ...cached.settings },
+        viewMode: cached.settings?.defaultView || 'grid',
+      });
+    }
+
+    // 3. Load auth credentials
+    const token = await getAuthToken();
+    const user = await getUserProfile();
+    const gistId = await getGistId();
+
+    if (token && user) {
+      set({
+        token,
+        user,
+        gistId: gistId || user.gist_id || null,
+        isAuthenticated: true,
+      });
+
+      // Background remote sync
+      get().syncWithGist().catch(console.error);
+    }
+
+    set({ isInitialized: true });
+  },
+
+  loginWithToken: async (rawToken: string) => {
+    const token = rawToken.trim();
+    if (!token) return { success: false, error: 'Token is required' };
+
+    set({ syncStatus: 'syncing' });
+    try {
+      // 1. Validate token with GitHub
+      const user = await fetchGitHubUser(token);
+
+      // 2. Find or create private Gist "Nooka-Bookmarks"
+      const { gistId, gistUrl, data } = await findOrCreateBookmarksGist(token);
+
+      user.gist_id = gistId;
+      user.gist_url = gistUrl;
+      user.auth_type = 'pat';
+
+      // 3. Store persistently in extension storage
+      await setAuthToken(token);
+      await setUserProfile(user);
+      await setGistId(gistId);
+      await saveToCache(data);
+
+      set({
+        token,
+        user,
+        gistId,
+        isAuthenticated: true,
+        bookmarks: data.bookmarks || [],
+        collections: data.collections || [],
+        tags: data.tags || [],
+        lastSyncedAt: data.last_updated,
+        syncStatus: 'synced',
+        hasUnsyncedChanges: false,
+      });
+
+      return { success: true };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Login failed';
+      set({ syncStatus: 'error' });
+      return { success: false, error: msg };
+    }
+  },
+
+  logout: async () => {
+    await clearAllStorage();
+    set({
+      user: null,
+      token: null,
+      gistId: null,
+      isAuthenticated: false,
+      bookmarks: [],
+      collections: [],
+      tags: [],
+      lastSyncedAt: null,
+      hasUnsyncedChanges: false,
+      syncStatus: 'idle',
+    });
+  },
+
+  addBookmark: async (data) => {
+    const newBookmark: Bookmark = {
+      id: generateId(),
+      url: data.url,
+      title: data.title || data.url,
+      description: data.description || '',
+      favicon: data.favicon,
+      collectionId: data.collectionId || null,
+      tags: data.tags || [],
+      isFavorite: data.isFavorite || false,
+      isTrash: false,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    // Auto-create tags if any new ones entered
+    const existingTagNames = new Set(get().tags.map((t) => t.name.toLowerCase()));
+    const newTags = [...get().tags];
+    for (const tag of newBookmark.tags) {
+      if (tag.trim() && !existingTagNames.has(tag.toLowerCase())) {
+        newTags.push({ id: generateId(), name: tag.trim() });
+        existingTagNames.add(tag.toLowerCase());
+      }
+    }
+
+    const updatedBookmarks = [newBookmark, ...get().bookmarks];
+    set({
+      bookmarks: updatedBookmarks,
+      tags: newTags,
+      hasUnsyncedChanges: true,
+    });
+
+    await queuePersistAndSync();
+    return newBookmark;
+  },
+
+  updateBookmark: async (id, updates) => {
+    const updatedBookmarks = get().bookmarks.map((bm) => {
+      if (bm.id === id) {
+        return {
+          ...bm,
+          ...updates,
+          updated_at: new Date().toISOString(),
+        };
+      }
+      return bm;
+    });
+
+    set({
+      bookmarks: updatedBookmarks,
+      hasUnsyncedChanges: true,
+    });
+
+    await queuePersistAndSync();
+  },
+
+  deleteBookmark: async (id, permanent = false) => {
+    let updatedBookmarks: Bookmark[];
+
+    if (permanent) {
+      updatedBookmarks = get().bookmarks.filter((bm) => bm.id !== id);
+    } else {
+      updatedBookmarks = get().bookmarks.map((bm) => {
+        if (bm.id === id) {
+          return { ...bm, isTrash: true, updated_at: new Date().toISOString() };
+        }
+        return bm;
+      });
+    }
+
+    set({
+      bookmarks: updatedBookmarks,
+      hasUnsyncedChanges: true,
+    });
+
+    await queuePersistAndSync();
+  },
+
+  restoreBookmark: async (id) => {
+    const updatedBookmarks = get().bookmarks.map((bm) => {
+      if (bm.id === id) {
+        return { ...bm, isTrash: false, updated_at: new Date().toISOString() };
+      }
+      return bm;
+    });
+
+    set({
+      bookmarks: updatedBookmarks,
+      hasUnsyncedChanges: true,
+    });
+
+    await queuePersistAndSync();
+  },
+
+  emptyTrash: async () => {
+    const updatedBookmarks = get().bookmarks.filter((bm) => !bm.isTrash);
+    set({
+      bookmarks: updatedBookmarks,
+      hasUnsyncedChanges: true,
+    });
+    await queuePersistAndSync();
+  },
+
+  toggleFavorite: async (id) => {
+    const target = get().bookmarks.find((bm) => bm.id === id);
+    if (target) {
+      await get().updateBookmark(id, { isFavorite: !target.isFavorite });
+    }
+  },
+
+  addCollection: async (name, parentId = null, icon = 'Folder', color = '#3b82f6') => {
+    const newCollection: Collection = {
+      id: generateId(),
+      name: name.trim(),
+      parentId: parentId || null,
+      icon,
+      color,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    set({
+      collections: [...get().collections, newCollection],
+      hasUnsyncedChanges: true,
+    });
+
+    await queuePersistAndSync();
+    return newCollection;
+  },
+
+  updateCollection: async (id, updates) => {
+    const updatedCollections = get().collections.map((col) => {
+      if (col.id === id) {
+        return { ...col, ...updates, updated_at: new Date().toISOString() };
+      }
+      return col;
+    });
+
+    set({
+      collections: updatedCollections,
+      hasUnsyncedChanges: true,
+    });
+
+    await queuePersistAndSync();
+  },
+
+  deleteCollection: async (id) => {
+    const toDeleteIds = new Set<string>([id]);
+    let added = true;
+    while (added) {
+      added = false;
+      for (const col of get().collections) {
+        if (col.parentId && toDeleteIds.has(col.parentId) && !toDeleteIds.has(col.id)) {
+          toDeleteIds.add(col.id);
+          added = true;
+        }
+      }
+    }
+
+    const updatedBookmarks = get().bookmarks.map((bm) => {
+      if (bm.collectionId && toDeleteIds.has(bm.collectionId)) {
+        return { ...bm, collectionId: null, updated_at: new Date().toISOString() };
+      }
+      return bm;
+    });
+
+    const updatedCollections = get().collections.filter((col) => !toDeleteIds.has(col.id));
+
+    const currentFilter = get().activeFilter;
+    if (currentFilter.type === 'collection' && toDeleteIds.has(currentFilter.id)) {
+      set({ activeFilter: { type: 'all' } });
+    }
+
+    set({
+      collections: updatedCollections,
+      bookmarks: updatedBookmarks,
+      hasUnsyncedChanges: true,
+    });
+
+    await queuePersistAndSync();
+  },
+
+  addTag: async (name, color = '#6366f1') => {
+    const cleanName = name.trim().toLowerCase();
+    const existing = get().tags.find((t) => t.name.toLowerCase() === cleanName);
+    if (existing) return existing;
+
+    const newTag: Tag = {
+      id: generateId(),
+      name: cleanName,
+      color,
+    };
+
+    set({
+      tags: [...get().tags, newTag],
+      hasUnsyncedChanges: true,
+    });
+
+    await queuePersistAndSync();
+    return newTag;
+  },
+
+  deleteTag: async (name) => {
+    const cleanName = name.trim().toLowerCase();
+    const updatedTags = get().tags.filter((t) => t.name.toLowerCase() !== cleanName);
+    const updatedBookmarks = get().bookmarks.map((bm) => {
+      if (bm.tags.some((t) => t.toLowerCase() === cleanName)) {
+        return {
+          ...bm,
+          tags: bm.tags.filter((t) => t.toLowerCase() !== cleanName),
+          updated_at: new Date().toISOString(),
+        };
+      }
+      return bm;
+    });
+
+    const currentFilter = get().activeFilter;
+    if (currentFilter.type === 'tag' && currentFilter.name.toLowerCase() === cleanName) {
+      set({ activeFilter: { type: 'all' } });
+    }
+
+    set({
+      tags: updatedTags,
+      bookmarks: updatedBookmarks,
+      hasUnsyncedChanges: true,
+    });
+
+    await queuePersistAndSync();
+  },
+
+  exportData: () => {
+    return {
+      version: 1,
+      app: 'Nooka',
+      last_updated: new Date().toISOString(),
+      collections: get().collections,
+      bookmarks: get().bookmarks,
+      tags: get().tags,
+      settings: get().settings,
+    };
+  },
+
+  importData: async (imported, overwrite = false) => {
+    if (overwrite) {
+      set({
+        bookmarks: imported.bookmarks || [],
+        collections: imported.collections || [],
+        tags: imported.tags || [],
+        hasUnsyncedChanges: true,
+      });
+    } else {
+      const existingBmUrls = new Set(get().bookmarks.map((bm) => bm.url.toLowerCase()));
+      const mergedBookmarks = [...get().bookmarks];
+
+      for (const bm of imported.bookmarks || []) {
+        if (!existingBmUrls.has(bm.url.toLowerCase())) {
+          mergedBookmarks.push({
+            ...bm,
+            id: generateId(),
+            created_at: bm.created_at || new Date().toISOString(),
+            updated_at: bm.updated_at || new Date().toISOString(),
+          });
+          existingBmUrls.add(bm.url.toLowerCase());
+        }
+      }
+
+      const existingColNames = new Set(get().collections.map((c) => c.name.toLowerCase()));
+      const mergedCollections = [...get().collections];
+      for (const col of imported.collections || []) {
+        if (!existingColNames.has(col.name.toLowerCase())) {
+          mergedCollections.push({
+            ...col,
+            id: generateId(),
+            created_at: col.created_at || new Date().toISOString(),
+          });
+          existingColNames.add(col.name.toLowerCase());
+        }
+      }
+
+      const existingTagNames = new Set(get().tags.map((t) => t.name.toLowerCase()));
+      const mergedTags = [...get().tags];
+      for (const tag of imported.tags || []) {
+        if (!existingTagNames.has(tag.name.toLowerCase())) {
+          mergedTags.push({
+            ...tag,
+            id: generateId(),
+          });
+          existingTagNames.add(tag.name.toLowerCase());
+        }
+      }
+
+      set({
+        bookmarks: mergedBookmarks,
+        collections: mergedCollections,
+        tags: mergedTags,
+        hasUnsyncedChanges: true,
+      });
+    }
+
+    await queuePersistAndSync();
+  },
+
+  syncWithGist: async (forcePush = false) => {
+    const { token, gistId } = get();
+    if (!token) return;
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      set({ syncStatus: 'offline' });
+      return;
+    }
+
+    set({ syncStatus: 'syncing' });
+
+    try {
+      let targetGistId = gistId;
+      if (!targetGistId) {
+        const found = await findOrCreateBookmarksGist(token);
+        targetGistId = found.gistId;
+        set({ gistId: targetGistId });
+        await setGistId(targetGistId);
+      }
+
+      const remoteData = await fetchGistContent(token, targetGistId);
+      const localLastUpdated = get().lastSyncedAt ? new Date(get().lastSyncedAt!).getTime() : 0;
+      const remoteLastUpdated = remoteData?.last_updated ? new Date(remoteData.last_updated).getTime() : 0;
+
+      if (!forcePush && remoteLastUpdated > localLastUpdated && !get().hasUnsyncedChanges) {
+        // Accept newer remote
+        set({
+          bookmarks: remoteData.bookmarks || [],
+          collections: remoteData.collections || [],
+          tags: remoteData.tags || [],
+          lastSyncedAt: remoteData.last_updated,
+          settings: { ...get().settings, ...remoteData.settings },
+          syncStatus: 'synced',
+          hasUnsyncedChanges: false,
+        });
+        await saveToCache(remoteData);
+      } else {
+        // Push local to remote
+        const payload = get().exportData();
+        const putResult = await updateGistContent(token, targetGistId, payload);
+        const updatedTime = putResult.updated_at || new Date().toISOString();
+
+        set({
+          syncStatus: 'synced',
+          lastSyncedAt: updatedTime,
+          hasUnsyncedChanges: false,
+        });
+
+        await saveToCache({ ...payload, last_updated: updatedTime });
+      }
+    } catch (err) {
+      console.error('Extension Gist sync error:', err);
+      set({ syncStatus: 'error' });
+    }
+  },
+}));
+
+// Debounced persist & sync
+async function queuePersistAndSync() {
+  const store = useBookmarkStore.getState();
+  const currentData = store.exportData();
+
+  await saveToCache(currentData);
+
+  if (syncDebounceTimer) {
+    clearTimeout(syncDebounceTimer);
+  }
+
+  if (store.settings.autoSync && store.isAuthenticated && navigator.onLine) {
+    syncDebounceTimer = setTimeout(() => {
+      useBookmarkStore.getState().syncWithGist();
+    }, 1500);
+  }
+}
