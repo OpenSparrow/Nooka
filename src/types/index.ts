@@ -28,8 +28,19 @@ export interface Tag {
   color?: string;
 }
 
+export type ThemePalette = 
+  | 'default'
+  | 'monokai'
+  | 'obsidian'
+  | 'nightowl'
+  | 'dracula'
+  | 'nord'
+  | 'solarized'
+  | 'cyberpunk';
+
 export interface UserSettings {
   theme: 'light' | 'dark' | 'system';
+  palette: ThemePalette;
   defaultView: 'grid' | 'list';
   autoSync: boolean;
   sortBy: 'created_desc' | 'created_asc' | 'title_asc' | 'title_desc';

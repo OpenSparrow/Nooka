@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { useBookmarkStore } from '@/store/useBookmarkStore';
+import { ThemePalette } from '@/types';
 import {
   X,
   Settings as SettingsIcon,
@@ -15,10 +16,25 @@ import {
   Globe,
   Database,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Check,
+  Layers,
+  Sparkles,
 } from 'lucide-react';
 import { parseNetscapeBookmarks, exportToNetscapeHTML } from '@/lib/htmlBookmarks';
+import { importRaindropExport } from '@/lib/raindropImporter';
 import { formatDate } from '@/lib/utils';
+
+const THEMES: { id: ThemePalette; name: string; desc: string; colors: string[] }[] = [
+  { id: 'default', name: 'Ocean Glass', desc: 'Modern translucent cyan & blue', colors: ['#0ea5e9', '#2563eb', '#f1f5f9'] },
+  { id: 'monokai', name: 'Monokai', desc: 'Vivid magenta & electric lime', colors: ['#f92672', '#a6e22e', '#272822'] },
+  { id: 'obsidian', name: 'Obsidian', desc: 'Deep amethyst & violet nebula', colors: ['#7c3aed', '#a855f7', '#18181b'] },
+  { id: 'nightowl', name: 'Night Owl', desc: 'Nocturnal turquoise & indigo glow', colors: ['#7fdbca', '#82aaff', '#011627'] },
+  { id: 'dracula', name: 'Dracula', desc: 'Vampiric orchid & neon cyan', colors: ['#ff79c6', '#8be9fd', '#282a36'] },
+  { id: 'nord', name: 'Nord', desc: 'Clean arctic frost & glacier teal', colors: ['#88c0d0', '#81a1c1', '#2e3440'] },
+  { id: 'solarized', name: 'Solarized', desc: 'Classic cyan & warm amber', colors: ['#2aa198', '#b58900', '#002b36'] },
+  { id: 'cyberpunk', name: 'Cyberpunk', desc: 'Electric yellow & laser crimson', colors: ['#fcee0a', '#ff003c', '#050505'] },
+];
 
 export function SettingsModal() {
   const {
@@ -34,6 +50,7 @@ export function SettingsModal() {
     syncWithGist,
     exportData,
     importData,
+    updateSettings,
     loginWithToken,
     logout,
   } = useBookmarkStore();
@@ -47,13 +64,12 @@ export function SettingsModal() {
 
   const jsonFileInputRef = useRef<HTMLInputElement>(null);
   const htmlFileInputRef = useRef<HTMLInputElement>(null);
+  const raindropFileInputRef = useRef<HTMLInputElement>(null);
 
   if (activeModal !== 'settings') return null;
 
   const updateSetting = <K extends keyof typeof settings>(key: K, value: (typeof settings)[K]) => {
-    useBookmarkStore.setState((state) => ({
-      settings: { ...state.settings, [key]: value },
-    }));
+    updateSettings({ [key]: value });
   };
 
   const handleExportJSON = () => {
@@ -132,6 +148,34 @@ export function SettingsModal() {
     } finally {
       setIsImporting(false);
       if (htmlFileInputRef.current) htmlFileInputRef.current.value = '';
+    }
+  };
+
+  const handleRaindropFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsImporting(true);
+    setImportStatus(null);
+    try {
+      const text = await file.text();
+      const result = importRaindropExport(text, file.name);
+
+      if (!result.bookmarks.length && !result.collections.length) {
+        throw new Error('No valid bookmarks or collections found in this Raindrop.io export.');
+      }
+
+      await importData({ bookmarks: result.bookmarks, collections: result.collections }, false);
+      setImportStatus({
+        type: 'success',
+        message: `Raindrop.io export imported! Added ${result.stats.totalBookmarks} bookmarks, ${result.stats.totalCollections} nested collections, and ${result.stats.totalTags} tags.`,
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to import Raindrop.io file.';
+      setImportStatus({ type: 'error', message: msg });
+    } finally {
+      setIsImporting(false);
+      if (raindropFileInputRef.current) raindropFileInputRef.current.value = '';
     }
   };
 
@@ -244,6 +288,54 @@ export function SettingsModal() {
                 </div>
               </div>
 
+              {/* Theme Palette Gallery */}
+              <div>
+                <div className="flex items-center justify-between mb-2.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    Theme Palette
+                  </label>
+                  <span className="text-[11px] font-medium text-slate-400">
+                    {THEMES.length} Designer Palettes
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {THEMES.map((th) => {
+                    const isSelected = (settings.palette || 'default') === th.id;
+                    return (
+                      <button
+                        key={th.id}
+                        type="button"
+                        onClick={() => updateSetting('palette', th.id)}
+                        className={`p-3 rounded-2xl border text-left flex flex-col justify-between gap-2.5 transition-all relative overflow-hidden cursor-pointer ${
+                          isSelected
+                            ? 'border-sky-500 bg-sky-500/15 shadow-md shadow-sky-500/10 ring-1 ring-sky-500/50'
+                            : 'glass-card hover:border-slate-300 dark:hover:border-white/20'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 w-full">
+                          <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                            {th.name}
+                          </span>
+                          {isSelected && <Check size={13} className="text-sky-500 flex-shrink-0" />}
+                        </div>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                          {th.desc}
+                        </p>
+                        <div className="flex items-center gap-1.5 pt-0.5">
+                          {th.colors.map((c, i) => (
+                            <span
+                              key={i}
+                              className="w-3.5 h-3.5 rounded-full shadow-xs border border-white/40 dark:border-white/10"
+                              style={{ backgroundColor: c }}
+                            />
+                          ))}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Default Sort */}
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
@@ -320,6 +412,47 @@ export function SettingsModal() {
                   <span className="font-medium">{importStatus.message}</span>
                 </div>
               )}
+
+              {/* Raindrop.io Import (CSV or HTML) */}
+              <div className="glass-card p-4.5 rounded-2xl space-y-2.5 border-l-4 border-l-sky-500">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center shadow-xs">
+                      <Layers size={16} />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        Import from Raindrop.io
+                        <span className="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400 text-[10px] font-bold">
+                          CSV & HTML
+                        </span>
+                      </h4>
+                    </div>
+                  </div>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Directly import your Raindrop.io export file. Automatically parses and creates your nested collections/folders, tags, excerpts, notes, and bookmark links into your private GitHub Gist.
+                </p>
+
+                <input
+                  type="file"
+                  accept=".csv,.html,.htm"
+                  ref={raindropFileInputRef}
+                  onChange={handleRaindropFileChange}
+                  className="hidden"
+                />
+
+                <div className="pt-1.5 flex items-center gap-2">
+                  <button
+                    onClick={() => raindropFileInputRef.current?.click()}
+                    disabled={isImporting}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-sky-500/20 disabled:opacity-50 transition-all cursor-pointer"
+                  >
+                    <Upload size={13} />
+                    <span>Upload Raindrop File (.csv or .html)</span>
+                  </button>
+                </div>
+              </div>
 
               {/* Browser Bookmarks Import (HTML) */}
               <div className="glass-card p-4.5 rounded-2xl space-y-2.5">

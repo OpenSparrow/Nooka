@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { useBookmarkStore } from '@/store/useBookmarkStore';
 import { BookmarkCard } from './BookmarkCard';
 import { BookmarkRow } from './BookmarkRow';
+import { BulkActionBar } from './BulkActionBar';
 import { Plus, BookmarkX, Trash2 } from 'lucide-react';
 
 export function BookmarkGrid() {
@@ -163,6 +164,12 @@ export function BookmarkGrid() {
           ))}
         </div>
       )}
+
+      {/* Floating Bulk Action Bar */}
+      <BulkActionBar
+        totalVisibleCount={sortedBookmarks.length}
+        visibleIds={sortedBookmarks.map((b) => b.id)}
+      />
     </div>
   );
 }

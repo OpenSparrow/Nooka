@@ -79,6 +79,19 @@ interface BookmarkStore {
   addTag: (name: string, color?: string) => Promise<Tag>;
   deleteTag: (name: string) => Promise<void>;
 
+  // Bulk selection
+  selectedBookmarkIds: string[];
+  toggleSelectBookmark: (id: string) => void;
+  selectAllBookmarks: (ids: string[]) => void;
+  clearSelection: () => void;
+  bulkMoveToCollection: (collectionId: string | null) => Promise<void>;
+  bulkAddTags: (tags: string[]) => Promise<void>;
+  bulkToggleFavorite: (favorite?: boolean) => Promise<void>;
+  bulkDelete: (permanent?: boolean) => Promise<void>;
+
+  // Settings
+  updateSettings: (updates: Partial<UserSettings>) => Promise<void>;
+
   // Sync & Backup
   syncWithGist: (forcePush?: boolean) => Promise<void>;
   importData: (imported: Partial<GistData>, overwrite?: boolean) => Promise<void>;
@@ -97,8 +110,10 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
   bookmarks: [],
   collections: [],
   tags: [],
+  selectedBookmarkIds: [],
   settings: {
     theme: 'system',
+    palette: 'default',
     defaultView: 'grid',
     autoSync: true,
     sortBy: 'created_desc',
@@ -467,6 +482,111 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
       hasUnsyncedChanges: true,
     });
 
+    await queuePersistAndSync();
+  },
+
+  // Bulk actions
+  toggleSelectBookmark: (id) =>
+    set((state) => ({
+      selectedBookmarkIds: state.selectedBookmarkIds.includes(id)
+        ? state.selectedBookmarkIds.filter((x) => x !== id)
+        : [...state.selectedBookmarkIds, id],
+    })),
+
+  selectAllBookmarks: (ids) => set({ selectedBookmarkIds: ids }),
+
+  clearSelection: () => set({ selectedBookmarkIds: [] }),
+
+  bulkMoveToCollection: async (collectionId) => {
+    const { selectedBookmarkIds, bookmarks } = get();
+    if (selectedBookmarkIds.length === 0) return;
+    const selectedSet = new Set(selectedBookmarkIds);
+    const updated = bookmarks.map((bm) =>
+      selectedSet.has(bm.id)
+        ? { ...bm, collectionId, updated_at: new Date().toISOString() }
+        : bm
+    );
+    set({ bookmarks: updated, hasUnsyncedChanges: true, selectedBookmarkIds: [] });
+    await queuePersistAndSync();
+  },
+
+  bulkAddTags: async (newTags) => {
+    const { selectedBookmarkIds, bookmarks, tags } = get();
+    if (selectedBookmarkIds.length === 0 || newTags.length === 0) return;
+    const selectedSet = new Set(selectedBookmarkIds);
+    const cleanTags = newTags.map((t) => t.trim().toLowerCase().replace(/^#/, '')).filter(Boolean);
+    if (cleanTags.length === 0) return;
+
+    const updatedBookmarks = bookmarks.map((bm) => {
+      if (!selectedSet.has(bm.id)) return bm;
+      const existingTags = new Set(bm.tags.map((t) => t.toLowerCase()));
+      const merged = [...bm.tags];
+      for (const t of cleanTags) {
+        if (!existingTags.has(t)) {
+          merged.push(t);
+          existingTags.add(t);
+        }
+      }
+      return { ...bm, tags: merged, updated_at: new Date().toISOString() };
+    });
+
+    const globalTagNames = new Set(tags.map((t) => t.name.toLowerCase()));
+    const updatedTags = [...tags];
+    for (const t of cleanTags) {
+      if (!globalTagNames.has(t)) {
+        updatedTags.push({ id: generateId(), name: t });
+        globalTagNames.add(t);
+      }
+    }
+
+    set({ bookmarks: updatedBookmarks, tags: updatedTags, hasUnsyncedChanges: true });
+    await queuePersistAndSync();
+  },
+
+  bulkToggleFavorite: async (forceVal) => {
+    const { selectedBookmarkIds, bookmarks } = get();
+    if (selectedBookmarkIds.length === 0) return;
+    const selectedSet = new Set(selectedBookmarkIds);
+
+    const allFav = selectedBookmarkIds.every((id) => {
+      const bm = bookmarks.find((b) => b.id === id);
+      return bm?.isFavorite;
+    });
+    const targetVal = forceVal !== undefined ? forceVal : !allFav;
+
+    const updated = bookmarks.map((bm) =>
+      selectedSet.has(bm.id)
+        ? { ...bm, isFavorite: targetVal, updated_at: new Date().toISOString() }
+        : bm
+    );
+    set({ bookmarks: updated, hasUnsyncedChanges: true });
+    await queuePersistAndSync();
+  },
+
+  bulkDelete: async (permanent = false) => {
+    const { selectedBookmarkIds, bookmarks } = get();
+    if (selectedBookmarkIds.length === 0) return;
+    const selectedSet = new Set(selectedBookmarkIds);
+
+    let updated: Bookmark[];
+    if (permanent) {
+      updated = bookmarks.filter((bm) => !selectedSet.has(bm.id));
+    } else {
+      updated = bookmarks.map((bm) =>
+        selectedSet.has(bm.id)
+          ? { ...bm, isTrash: true, updated_at: new Date().toISOString() }
+          : bm
+      );
+    }
+    set({ bookmarks: updated, hasUnsyncedChanges: true, selectedBookmarkIds: [] });
+    await queuePersistAndSync();
+  },
+
+  updateSettings: async (updates) => {
+    set((state) => ({
+      settings: { ...state.settings, ...updates },
+      hasUnsyncedChanges: true,
+    }));
     await queuePersistAndSync();
   },
 

@@ -8,35 +8,64 @@ All user bookmarks are stored and synced through your personal **private GitHub 
 
 ---
 
-## ✨ Extension Highlights
+## ✨ Features & Highlights
 
-1. **Toolbar Quick-Save Popup (`popup.html`)**
-   - Click the Nooka toolbar icon on any webpage.
-   - Automatically detects active tab's URL, page title, and favicon.
-   - Assign to collections (including nested folders), add tags, toggle favorite star, and save with one click.
-   - Built-in instant search across existing bookmarks.
-   - One-click button to launch the **Full Dashboard**.
+### 1. 🪟 Glassmorphism Redesign
+- Translucent frosted glass card architecture with `backdrop-filter: blur(24px)` and multi-layer depth borders.
+- **Dynamic Ambient Aurora Lighting**: Background glowing meshes that react to theme colors.
+- Modern glass pills, frosted dropdown menus, and glass modal dialogs with smooth micro-interactions.
 
-2. **Full-Page Dashboard Manager (`manager.html`)**
-   - Opens in a full browser tab.
-   - **Collapsible Sidebar**: Quick views (*All Bookmarks*, *Favorites*, *Unsorted*, *Trash*).
-   - **Nested Collections Tree**: Expandable/collapsible folder hierarchies with custom colors and icons (Code, Palette, Wrench, Globe, etc.).
-   - **Tags System**: Colored tag chips, tag filtering, and suggestions.
-   - **Grid & List Views**: Switch between responsive card grid and compact list rows.
-   - **Search & Sort**: Instant search across titles, URLs, descriptions, and tags. Sort by date or title.
-   - **Import & Export**:
-     - Netscape HTML Bookmarks (compatible with Chrome, Firefox, Safari, Edge, Raindrop.io exports).
-     - JSON format matching Gist backup schema.
+### 2. 🎨 Expanded Themes (Light & Dark Modes)
+Supports **8 Designer Color Themes**, each handcrafted with both **Light** and **Dark** modes (16 combinations total):
+1. **Ocean Glass (Default)**: Modern translucent cyan, royal blue, and crystal glass.
+2. **Monokai**: High-energy vivid magenta, electric lime, and yellow accents.
+3. **Obsidian**: Deep amethyst, cosmic violet, and midnight glass.
+4. **Night Owl**: Nocturnal turquoise, soft indigo, and deep navy luminescence.
+5. **Dracula**: Vampiric orchid pink, electric cyan, and purple shadows.
+6. **Nord**: Arctic frost, glacial blue, and polar night slate.
+7. **Solarized**: Precision cyan, amber glow, and warm solar accents.
+8. **Cyberpunk**: High-contrast electric yellow, laser crimson, and pitch black.
 
-3. **Context Menus & Shortcuts**
-   - Right-click any webpage: **"Save page to Nooka"**.
-   - Right-click any link: **"Save link to Nooka"**.
-   - Default keyboard shortcut: <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> (Mac: <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd>).
+### 3. 🌧️ Raindrop.io Export Importer (.CSV & .HTML)
+- Direct dropzone and file picker for your Raindrop.io exports.
+- **Full RFC 4180 CSV Parser**: Parses quotes, multiline excerpts, notes, and commas without external dependencies.
+- **Nested Folder Support**: Automatically splits paths like `Tech/Frontend/React` into nested collections.
+- Preserves all tags (`#design`, `#dev`), descriptions/notes, created dates, URLs, and favorited states.
+- Compatible with browser Netscape HTML bookmark exports from Chrome, Firefox, Safari, and Edge.
 
-4. **Private GitHub Gist Sync & Offline-First**
-   - Connect using a GitHub Personal Access Token (classic or fine-grained) with `gist` scope.
-   - Creates or loads a private Gist named `Nooka-Bookmarks` (`nooka-bookmarks.json`).
-   - Offline-first caching via `chrome.storage.local`. Changes made while offline automatically sync when you reconnect.
+### 4. 📦 Bulk Selection & Batch Actions
+- **Hover & Select**: Checkboxes appear on cards and rows, remaining active during selection.
+- **Floating Glass Action Dock**:
+  - `Select All Visible` / `Deselect All`
+  - **Move to Collection**: Batch move selected bookmarks into any collection or *Unsorted*.
+  - **Batch Tagging**: Add tags to multiple bookmarks simultaneously.
+  - **Batch Star / Favorite**: Favorite or unfavorite in one click.
+  - **Batch Delete**: Move to trash or permanently remove.
+
+### 5. ⚡ Toolbar Quick-Save Popup (`popup.html`)
+- Click the Nooka toolbar icon on any webpage.
+- Automatically detects active tab's URL, page title, and favicon.
+- Assign to collections (including nested folders), add tags, toggle favorite star, and save with one click.
+- Built-in instant search across existing bookmarks.
+- One-click button to launch the **Full Dashboard**.
+
+### 6. 📂 Full-Page Dashboard Manager (`manager.html`)
+- Opens in a full browser tab.
+- **Collapsible Sidebar**: Quick views (*All Bookmarks*, *Favorites*, *Unsorted*, *Trash*).
+- **Nested Collections Tree**: Expandable/collapsible folder hierarchies with custom colors and icons.
+- **Tags System**: Colored tag chips, tag filtering, and instant suggestions.
+- **Grid & List Views**: Switch between responsive glass card grid and compact list rows.
+- **Search & Sort**: Instant search across titles, URLs, descriptions, and tags. Sort by date or title.
+
+### 7. 🔗 Shortcuts & Context Menus
+- Right-click any webpage: **"Save page to Nooka"**.
+- Right-click any link: **"Save link to Nooka"**.
+- Default keyboard shortcut: <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> (Mac: <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd>).
+
+### 8. 🔒 Private GitHub Gist Sync & Offline-First
+- Connect using a GitHub Personal Access Token with `gist` scope.
+- Creates or loads a private Gist named `Nooka-Bookmarks` (`nooka-bookmarks.json`).
+- Offline-first caching via `chrome.storage.local`. Changes made while offline automatically sync when you reconnect.
 
 ---
 

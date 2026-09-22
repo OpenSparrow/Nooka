@@ -20,10 +20,21 @@ interface BookmarkCardProps {
 }
 
 export function BookmarkCard({ bookmark, collection }: BookmarkCardProps) {
-  const { toggleFavorite, deleteBookmark, restoreBookmark, openModal, setActiveFilter } = useBookmarkStore();
+  const {
+    toggleFavorite,
+    deleteBookmark,
+    restoreBookmark,
+    openModal,
+    setActiveFilter,
+    selectedBookmarkIds,
+    toggleSelectBookmark,
+  } = useBookmarkStore();
   const [copied, setCopied] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [imgError, setImgError] = useState(false);
+
+  const isSelected = selectedBookmarkIds.includes(bookmark.id);
+  const hasSelection = selectedBookmarkIds.length > 0;
 
   const faviconSrc = imgError || !bookmark.favicon ? getFaviconFallback(bookmark.url) : bookmark.favicon;
 
@@ -35,11 +46,33 @@ export function BookmarkCard({ bookmark, collection }: BookmarkCardProps) {
   };
 
   return (
-    <div className="group relative glass-card glass-card-hover rounded-2xl p-4 flex flex-col justify-between">
+    <div
+      className={`group relative glass-card glass-card-hover rounded-2xl p-4 flex flex-col justify-between transition-all ${
+        isSelected ? 'ring-2 ring-sky-500/70 shadow-lg shadow-sky-500/10' : ''
+      }`}
+    >
       <div>
         {/* Top bar: Favicon, Domain, and Favorite button */}
         <div className="flex items-start justify-between gap-2 mb-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            {/* Selection Checkbox */}
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleSelectBookmark(bookmark.id);
+              }}
+              className={`w-6 h-6 rounded-lg flex items-center justify-center transition-all flex-shrink-0 cursor-pointer ${
+                isSelected
+                  ? 'bg-sky-500 text-white shadow-xs'
+                  : hasSelection
+                  ? 'bg-white/60 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-600 text-transparent hover:border-sky-400'
+                  : 'opacity-0 group-hover:opacity-100 bg-white/60 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-600 text-transparent hover:border-sky-400'
+              }`}
+              title={isSelected ? 'Deselect bookmark' : 'Select bookmark'}
+            >
+              {isSelected && <Check size={13} strokeWidth={3} />}
+            </button>
+
             <div className="w-7 h-7 rounded-xl bg-white/90 dark:bg-slate-800/90 flex items-center justify-center p-1 overflow-hidden flex-shrink-0 border border-white/60 dark:border-white/10 shadow-xs">
               <img
                 src={faviconSrc}
