@@ -8,6 +8,8 @@ const STORAGE_KEYS = {
   DATA: 'nooka_data',
   LAST_UPDATED: 'nooka_last_updated',
   SETTINGS: 'nooka_settings',
+  REMOTE_ETAG: 'nooka_remote_etag',
+  SYNC_HISTORY: 'nooka_sync_history',
 };
 
 // Cross-browser chrome/browser storage check
@@ -100,6 +102,32 @@ export async function loadCachedData(): Promise<GistData | null> {
 
 export async function saveToCache(data: GistData): Promise<void> {
   await setStorageItem(STORAGE_KEYS.DATA, data);
+}
+
+// Remote ETag tracking
+export async function getRemoteEtag(): Promise<string | null> {
+  return await getStorageItem<string>(STORAGE_KEYS.REMOTE_ETAG);
+}
+
+export async function setRemoteEtag(etag: string | null): Promise<void> {
+  if (etag) {
+    await setStorageItem(STORAGE_KEYS.REMOTE_ETAG, etag);
+  } else {
+    await removeStorageItem(STORAGE_KEYS.REMOTE_ETAG);
+  }
+}
+
+// Sync History (up to 10 logs)
+export async function getSyncHistory(): Promise<import('@/types').SyncLogEntry[]> {
+  const history = await getStorageItem<import('@/types').SyncLogEntry[]>(STORAGE_KEYS.SYNC_HISTORY);
+  return Array.isArray(history) ? history : [];
+}
+
+export async function appendSyncLog(log: import('@/types').SyncLogEntry): Promise<import('@/types').SyncLogEntry[]> {
+  const current = await getSyncHistory();
+  const updated = [log, ...current.filter((item) => item.id !== log.id)].slice(0, 10);
+  await setStorageItem(STORAGE_KEYS.SYNC_HISTORY, updated);
+  return updated;
 }
 
 export async function clearAllStorage(): Promise<void> {

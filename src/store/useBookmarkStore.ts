@@ -9,6 +9,8 @@ import {
   ViewFilter,
   GistData,
   BookmarkRule,
+  SyncLogEntry,
+  SyncConflictPayload,
 } from '@/types';
 import {
   loadCachedData,
@@ -20,15 +22,22 @@ import {
   getGistId,
   setGistId,
   clearAllStorage,
+  getRemoteEtag,
+  setRemoteEtag,
+  getSyncHistory,
+  appendSyncLog,
 } from '@/lib/storage';
 import {
   fetchGitHubUser,
   findOrCreateBookmarksGist,
   fetchGistContent,
   updateGistContent,
+  GitHubApiError,
 } from '@/lib/github';
 import { generateId } from '@/lib/utils';
 import { applyRules, extractDomain } from '@/lib/rulesEngine';
+import { getDeviceId } from '@/lib/deviceId';
+import { evaluateSync } from '@/lib/syncEngine';
 
 interface BookmarkStore {
   // Auth
@@ -49,7 +58,21 @@ interface BookmarkStore {
   // Sync state
   syncStatus: SyncStatus;
   lastSyncedAt: string | null;
+  remoteEtag: string | null;
+  deviceId: string | null;
   hasUnsyncedChanges: boolean;
+  syncLogs: SyncLogEntry[];
+  activeConflict: SyncConflictPayload | null;
+  syncErrorMessage: string | null;
+
+  // Conflict resolution & Sync actions
+  resolveConflictKeepLocal: () => Promise<void>;
+  resolveConflictKeepRemote: () => Promise<void>;
+  resolveConflictWithMerge: (resolvedBookmarks: Bookmark[]) => Promise<void>;
+  dismissConflict: () => void;
+  forceSyncNow: () => Promise<void>;
+  relinkGist: (newGistId: string) => Promise<{ success: boolean; error?: string }>;
+  clearSyncError: () => void;
 
   // UI state
   activeFilter: ViewFilter;
@@ -150,7 +173,12 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
 
   syncStatus: 'idle',
   lastSyncedAt: null,
+  remoteEtag: null,
+  deviceId: null,
   hasUnsyncedChanges: false,
+  syncLogs: [],
+  activeConflict: null,
+  syncErrorMessage: null,
 
   activeFilter: { type: 'all' },
   searchQuery: '',
@@ -192,10 +220,17 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
       });
     }
 
-    // 2. Load local cache immediately for instant display
+    // 2. Load device ID, remote ETag, sync logs, and local cache
+    const deviceId = await getDeviceId();
+    const remoteEtag = await getRemoteEtag();
+    const syncLogs = await getSyncHistory();
     const cached = await loadCachedData();
+
     if (cached) {
       set({
+        deviceId,
+        remoteEtag,
+        syncLogs,
         bookmarks: cached.bookmarks || [],
         collections: cached.collections || [],
         tags: cached.tags || [],
@@ -204,6 +239,8 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
         settings: { ...get().settings, ...cached.settings },
         viewMode: cached.settings?.defaultView || 'grid',
       });
+    } else {
+      set({ deviceId, remoteEtag, syncLogs });
     }
 
     // 3. Load auth credentials
@@ -300,6 +337,9 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
     const finalCollectionId = rulesResult.finalCollectionId;
     const finalTags = rulesResult.finalTags;
 
+    const nowIso = new Date().toISOString();
+    const devId = get().deviceId || 'device_local';
+
     const newBookmark: Bookmark = {
       id: generateId(),
       url: data.url,
@@ -310,8 +350,10 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
       tags: finalTags,
       isFavorite: data.isFavorite || false,
       isTrash: false,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      created_at: nowIso,
+      updated_at: nowIso,
+      lastModified: nowIso,
+      modifiedOn: devId,
     };
 
     // Auto-create tags if any new ones entered or produced by rules
@@ -336,12 +378,17 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
   },
 
   updateBookmark: async (id, updates) => {
+    const nowIso = new Date().toISOString();
+    const devId = get().deviceId || 'device_local';
+
     const updatedBookmarks = get().bookmarks.map((bm) => {
       if (bm.id === id) {
         return {
           ...bm,
           ...updates,
-          updated_at: new Date().toISOString(),
+          updated_at: nowIso,
+          lastModified: nowIso,
+          modifiedOn: devId,
         };
       }
       return bm;
@@ -356,6 +403,8 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
   },
 
   deleteBookmark: async (id, permanent = false) => {
+    const nowIso = new Date().toISOString();
+    const devId = get().deviceId || 'device_local';
     let updatedBookmarks: Bookmark[];
 
     if (permanent) {
@@ -363,7 +412,13 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
     } else {
       updatedBookmarks = get().bookmarks.map((bm) => {
         if (bm.id === id) {
-          return { ...bm, isTrash: true, updated_at: new Date().toISOString() };
+          return {
+            ...bm,
+            isTrash: true,
+            updated_at: nowIso,
+            lastModified: nowIso,
+            modifiedOn: devId,
+          };
         }
         return bm;
       });
@@ -378,9 +433,18 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
   },
 
   restoreBookmark: async (id) => {
+    const nowIso = new Date().toISOString();
+    const devId = get().deviceId || 'device_local';
+
     const updatedBookmarks = get().bookmarks.map((bm) => {
       if (bm.id === id) {
-        return { ...bm, isTrash: false, updated_at: new Date().toISOString() };
+        return {
+          ...bm,
+          isTrash: false,
+          updated_at: nowIso,
+          lastModified: nowIso,
+          modifiedOn: devId,
+        };
       }
       return bm;
     });
@@ -1010,7 +1074,7 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
   },
 
   syncWithGist: async (forcePush = false) => {
-    const { token, gistId } = get();
+    const { token, gistId, deviceId } = get();
     if (!token) return;
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -1018,51 +1082,347 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
       return;
     }
 
-    set({ syncStatus: 'syncing' });
+    set({ syncStatus: 'syncing', syncErrorMessage: null });
 
     try {
       let targetGistId = gistId;
       if (!targetGistId) {
         const found = await findOrCreateBookmarksGist(token);
         targetGistId = found.gistId;
-        set({ gistId: targetGistId });
+        set({ gistId: targetGistId, remoteEtag: found.etag });
         await setGistId(targetGistId);
+        if (found.etag) await setRemoteEtag(found.etag);
       }
 
-      const remoteData = await fetchGistContent(token, targetGistId);
-      const localLastUpdated = get().lastSyncedAt ? new Date(get().lastSyncedAt!).getTime() : 0;
-      const remoteLastUpdated = remoteData?.last_updated ? new Date(remoteData.last_updated).getTime() : 0;
+      const fetched = await fetchGistContent(token, targetGistId);
+      const remoteData = fetched.data;
+      const remoteEtag = fetched.etag;
+      const remoteUpdatedAt = fetched.updated_at;
 
-      if (!forcePush && remoteLastUpdated > localLastUpdated && !get().hasUnsyncedChanges) {
-        // Accept newer remote
-        set({
-          bookmarks: remoteData.bookmarks || [],
-          collections: remoteData.collections || [],
-          tags: remoteData.tags || [],
-          lastSyncedAt: remoteData.last_updated,
-          settings: { ...get().settings, ...remoteData.settings },
-          syncStatus: 'synced',
-          hasUnsyncedChanges: false,
-        });
-        await saveToCache(remoteData);
-      } else {
-        // Push local to remote
+      const localLastUpdated = get().lastSyncedAt ? new Date(get().lastSyncedAt!).getTime() : 0;
+      const remoteLastUpdatedTime = new Date(remoteUpdatedAt || remoteData.last_updated).getTime();
+      const lastEtag = get().remoteEtag;
+
+      const remoteHasChanged = Boolean(
+        remoteEtag && lastEtag ? remoteEtag !== lastEtag : remoteLastUpdatedTime > localLastUpdated
+      );
+      const localHasChanged = get().hasUnsyncedChanges;
+
+      if (forcePush) {
+        // Explicit force push: overwrite remote
         const payload = get().exportData();
         const putResult = await updateGistContent(token, targetGistId, payload);
-        const updatedTime = putResult.updated_at || new Date().toISOString();
+        const updatedTime = putResult.updated_at;
+        const newEtag = putResult.etag;
+
+        await saveToCache({ ...payload, last_updated: updatedTime });
+        await setRemoteEtag(newEtag);
+
+        const logEntry: SyncLogEntry = {
+          id: generateId(),
+          timestamp: new Date().toISOString(),
+          status: 'clean_push',
+          summary: `Force pushed local vault (${payload.bookmarks.length} bookmarks, ${payload.collections.length} collections)`,
+          resolutionChoice: 'keep_local',
+        };
+        const updatedLogs = await appendSyncLog(logEntry);
 
         set({
           syncStatus: 'synced',
           lastSyncedAt: updatedTime,
+          remoteEtag: newEtag,
           hasUnsyncedChanges: false,
+          syncLogs: updatedLogs,
+          activeConflict: null,
+          syncErrorMessage: null,
         });
+        return;
+      }
 
-        await saveToCache({ ...payload, last_updated: updatedTime });
+      // Case 1: Remote has NOT changed
+      if (!remoteHasChanged) {
+        if (localHasChanged) {
+          // Push local changes to remote
+          const payload = get().exportData();
+          const putResult = await updateGistContent(token, targetGistId, payload);
+          const updatedTime = putResult.updated_at;
+          const newEtag = putResult.etag;
+
+          await saveToCache({ ...payload, last_updated: updatedTime });
+          await setRemoteEtag(newEtag);
+
+          const logEntry: SyncLogEntry = {
+            id: generateId(),
+            timestamp: new Date().toISOString(),
+            status: 'clean_push',
+            summary: `Clean push: synced ${payload.bookmarks.length} bookmark(s) to Gist`,
+          };
+          const updatedLogs = await appendSyncLog(logEntry);
+
+          set({
+            syncStatus: 'synced',
+            lastSyncedAt: updatedTime,
+            remoteEtag: newEtag,
+            hasUnsyncedChanges: false,
+            syncLogs: updatedLogs,
+            activeConflict: null,
+            syncErrorMessage: null,
+          });
+        } else {
+          // Both sides in sync
+          set({ syncStatus: 'synced', syncErrorMessage: null });
+        }
+        return;
+      }
+
+      // Case 2: Remote HAS changed, but local has NOT changed
+      if (!localHasChanged) {
+        // Pull remote changes into local store
+        await saveToCache(remoteData);
+        await setRemoteEtag(remoteEtag);
+
+        const logEntry: SyncLogEntry = {
+          id: generateId(),
+          timestamp: new Date().toISOString(),
+          status: 'clean_pull',
+          summary: `Clean pull: updated local vault with ${remoteData.bookmarks?.length || 0} remote bookmark(s)`,
+        };
+        const updatedLogs = await appendSyncLog(logEntry);
+
+        set({
+          bookmarks: remoteData.bookmarks || [],
+          collections: remoteData.collections || [],
+          tags: remoteData.tags || [],
+          rules: remoteData.rules || [],
+          lastSyncedAt: remoteUpdatedAt || remoteData.last_updated,
+          remoteEtag,
+          settings: { ...get().settings, ...remoteData.settings },
+          syncStatus: 'synced',
+          hasUnsyncedChanges: false,
+          syncLogs: updatedLogs,
+          activeConflict: null,
+          syncErrorMessage: null,
+        });
+        return;
+      }
+
+      // Case 3: BOTH remote and local have changed -> RUN MERGE EVALUATION
+      const evaluation = evaluateSync({
+        localData: get().exportData(),
+        remoteData,
+        lastSyncedAt: get().lastSyncedAt,
+        localDeviceId: deviceId || 'device_local',
+      });
+
+      if (evaluation.conflicts.length === 0) {
+        // Auto-merge non-overlapping changes!
+        const mergedData = evaluation.autoMergedData;
+        const putResult = await updateGistContent(token, targetGistId, mergedData);
+        const updatedTime = putResult.updated_at;
+        const newEtag = putResult.etag;
+
+        await saveToCache({ ...mergedData, last_updated: updatedTime });
+        await setRemoteEtag(newEtag);
+
+        const logEntry: SyncLogEntry = {
+          id: generateId(),
+          timestamp: new Date().toISOString(),
+          status: 'auto_merged',
+          summary: evaluation.summary,
+        };
+        const updatedLogs = await appendSyncLog(logEntry);
+
+        set({
+          bookmarks: mergedData.bookmarks,
+          collections: mergedData.collections,
+          tags: mergedData.tags,
+          rules: mergedData.rules || [],
+          lastSyncedAt: updatedTime,
+          remoteEtag: newEtag,
+          settings: mergedData.settings
+            ? { ...get().settings, ...mergedData.settings }
+            : get().settings,
+          syncStatus: 'synced',
+          hasUnsyncedChanges: false,
+          syncLogs: updatedLogs,
+          activeConflict: null,
+          syncErrorMessage: null,
+        });
+      } else {
+        // TRUE CONFLICT DETECTED: prompt user!
+        set({
+          syncStatus: 'conflict',
+          activeConflict: {
+            remoteData,
+            remoteEtag,
+            remoteUpdatedAt,
+            autoMergedData: evaluation.autoMergedData,
+            conflicts: evaluation.conflicts,
+          },
+          syncErrorMessage: `${evaluation.conflicts.length} bookmark conflict(s) detected between local and remote.`,
+        });
       }
     } catch (err) {
       console.error('Extension Gist sync error:', err);
-      set({ syncStatus: 'error' });
+      let errorMsg = 'Failed to sync with GitHub Gist.';
+      if (err instanceof GitHubApiError) {
+        errorMsg = err.message;
+      } else if (err instanceof Error) {
+        errorMsg = err.message;
+      }
+
+      const logEntry: SyncLogEntry = {
+        id: generateId(),
+        timestamp: new Date().toISOString(),
+        status: 'error',
+        summary: 'Sync failed',
+        error: errorMsg,
+      };
+      const updatedLogs = await appendSyncLog(logEntry).catch(() => get().syncLogs);
+
+      set({
+        syncStatus: 'error',
+        syncErrorMessage: errorMsg,
+        syncLogs: updatedLogs,
+      });
     }
+  },
+
+  resolveConflictKeepLocal: async () => {
+    const { activeConflict } = get();
+    if (!activeConflict) return;
+    await get().syncWithGist(true);
+    set({ activeConflict: null });
+  },
+
+  resolveConflictKeepRemote: async () => {
+    const { activeConflict } = get();
+    if (!activeConflict) return;
+    const remoteData = activeConflict.remoteData;
+    const remoteEtag = activeConflict.remoteEtag;
+
+    await saveToCache(remoteData);
+    await setRemoteEtag(remoteEtag);
+
+    const logEntry: SyncLogEntry = {
+      id: generateId(),
+      timestamp: new Date().toISOString(),
+      status: 'manual_resolved',
+      summary: 'Manually kept remote version, discarded local changes',
+      resolutionChoice: 'keep_remote',
+    };
+    const updatedLogs = await appendSyncLog(logEntry);
+
+    set({
+      bookmarks: remoteData.bookmarks || [],
+      collections: remoteData.collections || [],
+      tags: remoteData.tags || [],
+      rules: remoteData.rules || [],
+      lastSyncedAt: activeConflict.remoteUpdatedAt || remoteData.last_updated,
+      remoteEtag,
+      syncStatus: 'synced',
+      hasUnsyncedChanges: false,
+      activeConflict: null,
+      syncLogs: updatedLogs,
+      syncErrorMessage: null,
+    });
+  },
+
+  resolveConflictWithMerge: async (resolvedBookmarks: Bookmark[]) => {
+    const { activeConflict, token, gistId } = get();
+    if (!activeConflict || !token || !gistId) return;
+
+    const resolvedMap = new Map(resolvedBookmarks.map((b) => [b.id, b]));
+    const finalBookmarks = activeConflict.autoMergedData.bookmarks.map((bm) => {
+      return resolvedMap.get(bm.id) || bm;
+    });
+
+    const finalPayload: GistData = {
+      ...activeConflict.autoMergedData,
+      bookmarks: finalBookmarks,
+      last_updated: new Date().toISOString(),
+    };
+
+    set({ syncStatus: 'syncing' });
+
+    try {
+      const putResult = await updateGistContent(token, gistId, finalPayload);
+      await saveToCache({ ...finalPayload, last_updated: putResult.updated_at });
+      await setRemoteEtag(putResult.etag);
+
+      const logEntry: SyncLogEntry = {
+        id: generateId(),
+        timestamp: new Date().toISOString(),
+        status: 'manual_resolved',
+        summary: `Manually resolved ${resolvedBookmarks.length} conflicted bookmark(s)`,
+        resolutionChoice: 'custom_merge',
+        conflictCount: resolvedBookmarks.length,
+      };
+      const updatedLogs = await appendSyncLog(logEntry);
+
+      set({
+        bookmarks: finalPayload.bookmarks,
+        collections: finalPayload.collections,
+        tags: finalPayload.tags,
+        rules: finalPayload.rules || [],
+        lastSyncedAt: putResult.updated_at,
+        remoteEtag: putResult.etag,
+        syncStatus: 'synced',
+        hasUnsyncedChanges: false,
+        activeConflict: null,
+        syncLogs: updatedLogs,
+        syncErrorMessage: null,
+      });
+    } catch (err) {
+      console.error('Failed to commit resolved merge:', err);
+      set({
+        syncStatus: 'error',
+        syncErrorMessage: err instanceof Error ? err.message : 'Failed to save merge',
+      });
+    }
+  },
+
+  dismissConflict: () => {
+    set({ activeConflict: null });
+  },
+
+  forceSyncNow: async () => {
+    await get().syncWithGist(true);
+  },
+
+  relinkGist: async (newGistId: string) => {
+    const cleanId = newGistId.trim();
+    if (!cleanId) return { success: false, error: 'Gist ID is required' };
+    const { token } = get();
+    if (!token) return { success: false, error: 'Please connect GitHub token first' };
+
+    set({ syncStatus: 'syncing', syncErrorMessage: null });
+    try {
+      const fetched = await fetchGistContent(token, cleanId);
+      await setGistId(cleanId);
+      await setRemoteEtag(fetched.etag);
+
+      set({
+        gistId: cleanId,
+        remoteEtag: fetched.etag,
+        syncStatus: 'idle',
+        syncErrorMessage: null,
+      });
+
+      await get().syncWithGist();
+      return { success: true };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Invalid Gist ID or unable to access Gist';
+      set({ syncStatus: 'error', syncErrorMessage: msg });
+      return { success: false, error: msg };
+    }
+  },
+
+  clearSyncError: () => {
+    set({
+      syncErrorMessage: null,
+      syncStatus: get().syncStatus === 'error' ? 'idle' : get().syncStatus,
+    });
   },
 }));
 

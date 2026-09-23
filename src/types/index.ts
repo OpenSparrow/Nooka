@@ -10,6 +10,8 @@ export interface Bookmark {
   isTrash: boolean;
   created_at: string;
   updated_at: string;
+  lastModified?: string;
+  modifiedOn?: string;
 }
 
 export interface Collection {
@@ -110,3 +112,48 @@ export type ViewFilter =
   | { type: 'trash' }
   | { type: 'collection'; id: string }
   | { type: 'tag'; name: string };
+
+// Sync Conflict & Logging Models
+export type SyncLogStatus = 'clean_push' | 'clean_pull' | 'auto_merged' | 'manual_resolved' | 'error';
+
+export interface SyncLogEntry {
+  id: string;
+  timestamp: string;
+  status: SyncLogStatus;
+  summary: string;
+  resolutionChoice?: 'keep_local' | 'keep_remote' | 'custom_merge' | 'none';
+  conflictCount?: number;
+  error?: string;
+}
+
+export interface FieldDiff<T> {
+  local: T;
+  remote: T;
+  resolved: T;
+  isDifferent: boolean;
+}
+
+export interface BookmarkConflict {
+  id: string;
+  url: string;
+  localBookmark: Bookmark;
+  remoteBookmark: Bookmark;
+  diffs: {
+    title: FieldDiff<string>;
+    description: FieldDiff<string>;
+    collectionId: FieldDiff<string | null>;
+    tags: FieldDiff<string[]>;
+    isFavorite: FieldDiff<boolean>;
+    isTrash: FieldDiff<boolean>;
+  };
+  hasFieldConflicts: boolean;
+  userChoice: 'local' | 'remote' | 'custom';
+}
+
+export interface SyncConflictPayload {
+  remoteData: GistData;
+  remoteEtag: string | null;
+  remoteUpdatedAt: string;
+  autoMergedData: GistData;
+  conflicts: BookmarkConflict[];
+}

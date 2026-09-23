@@ -4,6 +4,7 @@ import { Bookmark as BookmarkType, BookmarkRule } from '@/types';
 import { getFaviconFallback, formatUrl } from '@/lib/utils';
 import { applyRules, extractDomain } from '@/lib/rulesEngine';
 import { ThemeHandler } from '@/components/layout/ThemeHandler';
+import { ConflictResolutionModal } from '@/components/sync/ConflictResolutionModal';
 import {
   Bookmark,
   Star,
@@ -772,6 +773,8 @@ export function PopupApp() {
           </div>
         </div>
       )}
+      {/* Conflict Resolution Modal if sync conflict occurs */}
+      <ConflictResolutionModal />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { BookmarkGrid } from '@/components/bookmarks/BookmarkGrid';
 import { BookmarkModal } from '@/components/bookmarks/BookmarkModal';
 import { CollectionModal } from '@/components/collections/CollectionModal';
 import { SettingsModal } from '@/components/settings/SettingsModal';
+import { ConflictResolutionModal } from '@/components/sync/ConflictResolutionModal';
 import { ThemeHandler } from '@/components/layout/ThemeHandler';
 import { AuroraCanvas } from '@/components/layout/AuroraCanvas';
 import { Loader2, Bookmark as BookmarkIcon } from 'lucide-react';
@@ -56,6 +57,7 @@ export function ManagerApp() {
       <BookmarkModal />
       <CollectionModal />
       <SettingsModal />
+      <ConflictResolutionModal />
     </div>
   );
 }

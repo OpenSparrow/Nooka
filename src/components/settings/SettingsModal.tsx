@@ -22,6 +22,10 @@ import {
   Sparkles,
   Trash2,
   Sliders,
+  GitMerge,
+  History,
+  AlertTriangle,
+  Link2,
 } from 'lucide-react';
 import { parseNetscapeBookmarks, exportToNetscapeHTML } from '@/lib/htmlBookmarks';
 import { importRaindropExport } from '@/lib/raindropImporter';
@@ -52,7 +56,13 @@ export function SettingsModal() {
     settings,
     syncStatus,
     lastSyncedAt,
+    syncLogs,
+    activeConflict,
+    syncErrorMessage,
     syncWithGist,
+    forceSyncNow,
+    relinkGist,
+    clearSyncError,
     exportData,
     importData,
     updateSettings,
@@ -66,6 +76,11 @@ export function SettingsModal() {
   const [patToken, setPatToken] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [patError, setPatError] = useState('');
+
+  const [showRelinkModal, setShowRelinkModal] = useState(false);
+  const [relinkGistInput, setRelinkGistInput] = useState('');
+  const [relinkError, setRelinkError] = useState('');
+  const [isRelinking, setIsRelinking] = useState(false);
 
   const jsonFileInputRef = useRef<HTMLInputElement>(null);
   const htmlFileInputRef = useRef<HTMLInputElement>(null);
@@ -593,6 +608,55 @@ export function SettingsModal() {
 
           {activeTab === 'account' && (
             <div className="space-y-4">
+              {/* Sync Error Alert Banner */}
+              {syncErrorMessage && (
+                <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-start justify-between gap-3 text-rose-700 dark:text-rose-300">
+                  <div className="flex items-start gap-2.5">
+                    <AlertCircle size={16} className="text-rose-500 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <h4 className="font-bold text-xs">Sync Issue Detected</h4>
+                      <p className="text-[11px] leading-relaxed text-rose-600 dark:text-rose-400">
+                        {syncErrorMessage}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={clearSyncError}
+                    className="p-1 rounded-lg text-rose-400 hover:text-rose-600 transition-colors cursor-pointer shrink-0"
+                    title="Dismiss alert"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              )}
+
+              {/* Active Sync Conflict Alert Banner */}
+              {activeConflict && (
+                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 text-amber-800 dark:text-amber-200">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                      <GitMerge size={16} />
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-xs">Active Sync Conflict</h4>
+                      <p className="text-[11px] text-amber-600/90 dark:text-amber-300/90">
+                        {activeConflict.conflicts.length} bookmark(s) have conflicting changes on remote.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // activeConflict is rendered globally
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 text-white font-semibold text-xs shadow-sm hover:from-amber-400 hover:to-rose-400 transition-all cursor-pointer shrink-0"
+                  >
+                    Resolve Conflicts
+                  </button>
+                </div>
+              )}
+
               {/* GitHub Profile Card */}
               {user ? (
                 <div className="glass-card p-4.5 rounded-2xl flex items-center justify-between gap-4">
@@ -628,7 +692,7 @@ export function SettingsModal() {
                     onClick={async () => {
                       await logout();
                     }}
-                    className="px-3.5 py-2 text-xs text-red-600 dark:text-red-400 hover:bg-red-500/10 rounded-xl glass-pill border-red-500/20 font-semibold flex-shrink-0"
+                    className="px-3.5 py-2 text-xs text-red-600 dark:text-red-400 hover:bg-red-500/10 rounded-xl glass-pill border-red-500/20 font-semibold flex-shrink-0 cursor-pointer"
                   >
                     Disconnect
                   </button>
@@ -670,7 +734,7 @@ export function SettingsModal() {
                         }
                       }}
                       disabled={isLoggingIn || !patToken.trim()}
-                      className="px-4 py-2.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-semibold rounded-xl text-xs shadow-md shadow-sky-500/25 disabled:opacity-50"
+                      className="px-4 py-2.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-semibold rounded-xl text-xs shadow-md shadow-sky-500/25 disabled:opacity-50 cursor-pointer"
                     >
                       {isLoggingIn ? 'Connecting...' : 'Connect'}
                     </button>
@@ -690,31 +754,196 @@ export function SettingsModal() {
                 </div>
               )}
 
-              {/* Data Ownership & Gist Details */}
-              <div className="glass-card p-4.5 rounded-2xl space-y-2.5">
-                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-sm">
-                  <ShieldCheck size={18} />
-                  <h4>User Data Ownership</h4>
+              {/* Data Ownership & Gist Controls */}
+              <div className="glass-card p-4.5 rounded-2xl space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-sm">
+                    <ShieldCheck size={18} />
+                    <h4>GitHub Gist Sync Controls</h4>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className={`text-[10px] px-2 py-0.5 rounded-md font-semibold uppercase ${
+                      syncStatus === 'synced' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' :
+                      syncStatus === 'syncing' ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400' :
+                      syncStatus === 'conflict' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' :
+                      syncStatus === 'offline' ? 'bg-slate-500/15 text-slate-500' :
+                      'bg-rose-500/15 text-rose-600'
+                    }`}>
+                      {syncStatus}
+                    </span>
+                  </div>
                 </div>
+
                 <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                   Every bookmark and collection is stored in a private GitHub Gist in your own account.
                   Nooka never stores your data on external databases.
                 </p>
 
                 {user?.gist_id && (
-                  <div className="pt-2 flex items-center justify-between text-xs font-medium border-t border-white/40 dark:border-white/5">
-                    <span className="text-slate-500">Gist ID: <code className="text-slate-800 dark:text-slate-200 font-mono text-[11px]">{user.gist_id}</code></span>
-                    {user.gist_url && (
-                      <a
-                        href={user.gist_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-sky-600 dark:text-sky-400 hover:underline"
+                  <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-medium border-t border-white/40 dark:border-white/5">
+                    <span className="text-slate-500">
+                      Gist ID: <code className="text-slate-800 dark:text-slate-200 font-mono text-[11px]">{user.gist_id}</code>
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {user.gist_url && (
+                        <a
+                          href={user.gist_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-sky-600 dark:text-sky-400 hover:underline"
+                        >
+                          <span>View on GitHub</span>
+                          <ExternalLink size={11} />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Force Sync & Relink Actions */}
+                {user && (
+                  <div className="pt-2 flex flex-wrap items-center gap-2 border-t border-white/40 dark:border-white/5">
+                    <button
+                      type="button"
+                      onClick={() => forceSyncNow()}
+                      disabled={syncStatus === 'syncing'}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-semibold text-xs shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw size={12} className={syncStatus === 'syncing' ? 'animate-spin' : ''} />
+                      <span>Force Sync Now</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRelinkGistInput(user.gist_id || '');
+                        setRelinkError('');
+                        setShowRelinkModal(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-pill text-slate-700 dark:text-slate-200 hover:text-sky-500 text-xs font-semibold cursor-pointer"
+                    >
+                      <Link2 size={12} />
+                      <span>Reset / Relink Gist</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Relink Gist Modal Drawer */}
+              {showRelinkModal && (
+                <div className="glass-card p-4.5 rounded-2xl border-2 border-sky-500/30 space-y-3 animate-in fade-in duration-150">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-bold text-xs uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <Link2 size={13} className="text-sky-500" />
+                      <span>Relink or Change Gist</span>
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => setShowRelinkModal(false)}
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    Paste an existing private Gist ID to switch your synchronization target. Local bookmarks will be preserved and merged with the new target.
+                  </p>
+
+                  {relinkError && (
+                    <div className="p-2 rounded-xl bg-red-500/10 text-red-600 text-[11px]">
+                      {relinkError}
+                    </div>
+                  )}
+
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="e.g. 7f9a8b1c2d3e4f5..."
+                      value={relinkGistInput}
+                      onChange={(e) => setRelinkGistInput(e.target.value)}
+                      className="flex-1 glass-input text-xs px-3 py-2 rounded-xl font-mono text-slate-900 dark:text-slate-100"
+                    />
+                    <button
+                      type="button"
+                      disabled={isRelinking || !relinkGistInput.trim()}
+                      onClick={async () => {
+                        setIsRelinking(true);
+                        setRelinkError('');
+                        const res = await relinkGist(relinkGistInput);
+                        setIsRelinking(false);
+                        if (res.success) {
+                          setShowRelinkModal(false);
+                        } else {
+                          setRelinkError(res.error || 'Failed to relink Gist');
+                        }
+                      }}
+                      className="px-3.5 py-2 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-semibold rounded-xl text-xs shadow-sm disabled:opacity-50 cursor-pointer"
+                    >
+                      {isRelinking ? 'Linking...' : 'Relink'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Sync History & Audit Log (Last 10 Syncs) */}
+              <div className="glass-card p-4.5 rounded-2xl space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-slate-800 dark:text-slate-200 font-bold text-xs uppercase tracking-wider">
+                    <History size={15} className="text-sky-500" />
+                    <h4>Sync History & Conflict Audit Log (Last 10)</h4>
+                  </div>
+                  <span className="text-[10px] text-slate-400">{syncLogs.length} events logged</span>
+                </div>
+
+                {syncLogs.length === 0 ? (
+                  <div className="p-4 rounded-xl bg-slate-900/5 dark:bg-white/5 text-center text-slate-400 text-xs italic">
+                    No sync events recorded yet. Sync with GitHub Gist to see activity.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {syncLogs.map((log) => (
+                      <div
+                        key={log.id}
+                        className="p-2.5 rounded-xl bg-slate-900/5 dark:bg-white/5 border border-white/30 dark:border-white/5 flex items-center justify-between gap-3 text-xs"
                       >
-                        <span>Open Gist on GitHub</span>
-                        <ExternalLink size={11} />
-                      </a>
-                    )}
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`text-[9px] font-bold px-1.5 py-0.2 rounded uppercase ${
+                                log.status === 'clean_push'
+                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                  : log.status === 'clean_pull'
+                                  ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
+                                  : log.status === 'auto_merged'
+                                  ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400'
+                                  : log.status === 'manual_resolved'
+                                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                  : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                              }`}
+                            >
+                              {log.status.replace('_', ' ')}
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              {new Date(log.timestamp).toLocaleString([], {
+                                month: 'short',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-700 dark:text-slate-300 truncate">
+                            {log.summary}
+                          </p>
+                        </div>
+                        {log.resolutionChoice && (
+                          <span className="text-[9px] px-2 py-0.5 rounded-md glass-pill text-slate-500 shrink-0">
+                            {log.resolutionChoice}
+                          </span>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>

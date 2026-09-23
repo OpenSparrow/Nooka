@@ -12,7 +12,8 @@ import {
   Trash2,
   Bookmark as BookmarkIcon,
   Tag as TagIcon,
-  Folder
+  Folder,
+  AlertTriangle
 } from 'lucide-react';
 
 export function Navbar() {
@@ -25,6 +26,7 @@ export function Navbar() {
     setViewMode,
     openModal,
     syncStatus,
+    activeConflict,
     syncWithGist,
     setMobileSidebarOpen,
     bookmarks,
@@ -143,6 +145,18 @@ export function Navbar() {
             <List size={15} />
           </button>
         </div>
+
+        {/* Sync Conflict Alert Button */}
+        {(syncStatus === 'conflict' || activeConflict !== null) && (
+          <button
+            onClick={() => syncWithGist(false)}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-semibold animate-pulse"
+            title="Sync conflict detected. Click to resolve."
+          >
+            <AlertTriangle size={14} className="text-amber-500" />
+            <span className="hidden sm:inline">Resolve Conflict</span>
+          </button>
+        )}
 
         {/* Manual Sync Button */}
         <button

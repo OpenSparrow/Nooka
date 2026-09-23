@@ -3,6 +3,83 @@ import { GistData, UserProfile } from '@/types';
 const GIST_NAME = 'Nooka-Bookmarks';
 const GIST_FILENAME = 'nooka-bookmarks.json';
 
+export class GitHubApiError extends Error {
+  status: number;
+  code: 'TOKEN_EXPIRED' | 'GIST_NOT_FOUND' | 'RATE_LIMITED' | 'NETWORK_ERROR' | 'UNKNOWN';
+  rateLimitRemaining?: number;
+  rateLimitReset?: number;
+
+  constructor(
+    message: string,
+    status: number,
+    code: 'TOKEN_EXPIRED' | 'GIST_NOT_FOUND' | 'RATE_LIMITED' | 'NETWORK_ERROR' | 'UNKNOWN',
+    remaining?: number,
+    reset?: number
+  ) {
+    super(message);
+    this.name = 'GitHubApiError';
+    this.status = status;
+    this.code = code;
+    this.rateLimitRemaining = remaining;
+    this.rateLimitReset = reset;
+  }
+}
+
+function parseRateLimitHeaders(headers: Headers) {
+  const remainingHeader = headers.get('x-ratelimit-remaining');
+  const resetHeader = headers.get('x-ratelimit-reset');
+  const remaining = remainingHeader !== null ? parseInt(remainingHeader, 10) : 60;
+  const reset = resetHeader !== null ? parseInt(resetHeader, 10) : Math.floor(Date.now() / 1000) + 3600;
+  return { remaining, reset };
+}
+
+function checkResponseErrors(res: Response, context: string) {
+  const { remaining, reset } = parseRateLimitHeaders(res.headers);
+
+  if (res.status === 401) {
+    throw new GitHubApiError(
+      'GitHub Personal Access Token is invalid, expired, or revoked. Please reconnect in Settings.',
+      401,
+      'TOKEN_EXPIRED',
+      remaining,
+      reset
+    );
+  }
+
+  if (res.status === 404) {
+    throw new GitHubApiError(
+      'The Nooka Gist was not found on GitHub. It may have been deleted remotely.',
+      404,
+      'GIST_NOT_FOUND',
+      remaining,
+      reset
+    );
+  }
+
+  if (res.status === 403 || res.status === 429) {
+    if (remaining === 0) {
+      const resetDate = new Date(reset * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      throw new GitHubApiError(
+        `GitHub API rate limit exceeded. Your quota will reset at ${resetDate}.`,
+        res.status,
+        'RATE_LIMITED',
+        remaining,
+        reset
+      );
+    }
+  }
+
+  if (!res.ok) {
+    throw new GitHubApiError(
+      `${context} failed: ${res.status} ${res.statusText}`,
+      res.status,
+      'UNKNOWN',
+      remaining,
+      reset
+    );
+  }
+}
+
 const INITIAL_GIST_DATA: GistData = {
   version: 1,
   app: 'Nooka',
@@ -14,7 +91,7 @@ const INITIAL_GIST_DATA: GistData = {
       parentId: null,
       icon: 'Code',
       color: '#3b82f6',
-      created_at: new Date().toISOString()
+      created_at: new Date().toISOString(),
     },
     {
       id: 'col_default_design',
@@ -22,7 +99,7 @@ const INITIAL_GIST_DATA: GistData = {
       parentId: null,
       icon: 'Palette',
       color: '#ec4899',
-      created_at: new Date().toISOString()
+      created_at: new Date().toISOString(),
     },
     {
       id: 'col_default_tools',
@@ -30,8 +107,8 @@ const INITIAL_GIST_DATA: GistData = {
       parentId: null,
       icon: 'Wrench',
       color: '#10b981',
-      created_at: new Date().toISOString()
-    }
+      created_at: new Date().toISOString(),
+    },
   ],
   bookmarks: [
     {
@@ -45,7 +122,7 @@ const INITIAL_GIST_DATA: GistData = {
       isFavorite: true,
       isTrash: false,
       created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      updated_at: new Date().toISOString(),
     },
     {
       id: 'bm_default_2',
@@ -58,7 +135,7 @@ const INITIAL_GIST_DATA: GistData = {
       isFavorite: true,
       isTrash: false,
       created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      updated_at: new Date().toISOString(),
     },
     {
       id: 'bm_default_3',
@@ -71,22 +148,22 @@ const INITIAL_GIST_DATA: GistData = {
       isFavorite: false,
       isTrash: false,
       created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
-    }
+      updated_at: new Date().toISOString(),
+    },
   ],
   tags: [
     { id: 'tag_1', name: 'productivity', color: '#6366f1' },
     { id: 'tag_2', name: 'tools', color: '#10b981' },
     { id: 'tag_3', name: 'bookmarks', color: '#0ea5e9' },
     { id: 'tag_4', name: 'design', color: '#ec4899' },
-    { id: 'tag_5', name: 'code', color: '#8b5cf6' }
+    { id: 'tag_5', name: 'code', color: '#8b5cf6' },
   ],
   settings: {
     theme: 'system',
     defaultView: 'grid',
     autoSync: true,
-    sortBy: 'created_desc'
-  }
+    sortBy: 'created_desc',
+  },
 };
 
 export async function fetchGitHubUser(accessToken: string): Promise<UserProfile> {
@@ -98,9 +175,7 @@ export async function fetchGitHubUser(accessToken: string): Promise<UserProfile>
     },
   });
 
-  if (!res.ok) {
-    throw new Error(`GitHub user fetch failed: ${res.status} ${res.statusText}`);
-  }
+  checkResponseErrors(res, 'GitHub user fetch');
 
   const data = await res.json();
   return {
@@ -120,7 +195,24 @@ interface GitHubGistSummary {
   updated_at: string;
 }
 
-export async function findOrCreateBookmarksGist(accessToken: string): Promise<{ gistId: string; gistUrl: string; data: GistData }> {
+export interface FetchGistResult {
+  data: GistData;
+  etag: string | null;
+  updated_at: string;
+  rateLimit: {
+    remaining: number;
+    reset: number;
+  };
+}
+
+export interface UpdateGistResult {
+  updated_at: string;
+  etag: string | null;
+}
+
+export async function findOrCreateBookmarksGist(
+  accessToken: string
+): Promise<{ gistId: string; gistUrl: string; data: GistData; etag: string | null }> {
   // 1. List user gists to check if Nooka-Bookmarks exists
   const listRes = await fetch('https://api.github.com/gists?per_page=100', {
     headers: {
@@ -128,26 +220,26 @@ export async function findOrCreateBookmarksGist(accessToken: string): Promise<{ 
       Accept: 'application/vnd.github+json',
       'User-Agent': 'Nooka-Bookmark-Manager',
     },
-    cache: 'no-store'
+    cache: 'no-store',
   });
 
-  if (!listRes.ok) {
-    throw new Error(`Failed to list gists: ${listRes.status} ${listRes.statusText}`);
-  }
+  checkResponseErrors(listRes, 'Listing user gists');
 
   const gists: GitHubGistSummary[] = await listRes.json();
-  const existingGist = gists.find(g => 
-    g.description?.toLowerCase().includes('nooka-bookmarks') || 
-    Boolean(g.files && g.files[GIST_FILENAME])
+  const existingGist = gists.find(
+    (g) =>
+      g.description?.toLowerCase().includes('nooka-bookmarks') ||
+      Boolean(g.files && g.files[GIST_FILENAME])
   );
 
   if (existingGist) {
-    // Load existing gist content
-    const data = await fetchGistContent(accessToken, existingGist.id);
+    // Load existing gist content with ETag
+    const fetched = await fetchGistContent(accessToken, existingGist.id);
     return {
       gistId: existingGist.id,
       gistUrl: existingGist.html_url,
-      data,
+      data: fetched.data,
+      etag: fetched.etag,
     };
   }
 
@@ -165,68 +257,104 @@ export async function findOrCreateBookmarksGist(accessToken: string): Promise<{ 
       public: false, // strictly private
       files: {
         [GIST_FILENAME]: {
-          content: JSON.stringify(INITIAL_GIST_DATA, null, 2)
-        }
-      }
-    })
+          content: JSON.stringify(INITIAL_GIST_DATA, null, 2),
+        },
+      },
+    }),
   });
 
-  if (!createRes.ok) {
-    const errorText = await createRes.text();
-    throw new Error(`Failed to create private gist: ${createRes.status} ${errorText}`);
-  }
+  checkResponseErrors(createRes, 'Creating private gist');
 
   const createdGist = await createRes.json();
+  const etag = createRes.headers.get('etag');
+
   return {
     gistId: createdGist.id,
     gistUrl: createdGist.html_url,
     data: INITIAL_GIST_DATA,
+    etag: etag ? etag.replace(/^W\//, '') : null,
   };
 }
 
-export async function fetchGistContent(accessToken: string, gistId: string): Promise<GistData> {
+export async function fetchGistContent(accessToken: string, gistId: string): Promise<FetchGistResult> {
   const res = await fetch(`https://api.github.com/gists/${gistId}`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
       Accept: 'application/vnd.github+json',
       'User-Agent': 'Nooka-Bookmark-Manager',
     },
-    cache: 'no-store'
+    cache: 'no-store',
   });
 
-  if (!res.ok) {
-    throw new Error(`Failed to fetch gist ${gistId}: ${res.status} ${res.statusText}`);
-  }
+  checkResponseErrors(res, `Fetching gist ${gistId}`);
+
+  const rawEtag = res.headers.get('etag');
+  const etag = rawEtag ? rawEtag.replace(/^W\//, '') : null;
+  const rateLimit = parseRateLimitHeaders(res.headers);
 
   const gist = await res.json();
-  const file = gist.files?.[GIST_FILENAME] || Object.values(gist.files || {})[0] as { content?: string; raw_url?: string };
-  
+  const remoteUpdatedAt = gist.updated_at || new Date().toISOString();
+  const file =
+    gist.files?.[GIST_FILENAME] ||
+    (Object.values(gist.files || {})[0] as { content?: string; raw_url?: string });
+
   if (!file) {
-    return INITIAL_GIST_DATA;
+    return {
+      data: INITIAL_GIST_DATA,
+      etag,
+      updated_at: remoteUpdatedAt,
+      rateLimit,
+    };
   }
 
   if (file.content) {
     try {
-      return JSON.parse(file.content);
+      const parsed = JSON.parse(file.content);
+      return {
+        data: parsed,
+        etag,
+        updated_at: remoteUpdatedAt,
+        rateLimit,
+      };
     } catch {
-      return INITIAL_GIST_DATA;
+      return {
+        data: INITIAL_GIST_DATA,
+        etag,
+        updated_at: remoteUpdatedAt,
+        rateLimit,
+      };
     }
   }
 
   if (file.raw_url) {
     const rawRes = await fetch(file.raw_url, {
       headers: { Authorization: `Bearer ${accessToken}` },
-      cache: 'no-store'
+      cache: 'no-store',
     });
     if (rawRes.ok) {
-      return await rawRes.json();
+      const parsed = await rawRes.json();
+      return {
+        data: parsed,
+        etag,
+        updated_at: remoteUpdatedAt,
+        rateLimit,
+      };
     }
   }
 
-  return INITIAL_GIST_DATA;
+  return {
+    data: INITIAL_GIST_DATA,
+    etag,
+    updated_at: remoteUpdatedAt,
+    rateLimit,
+  };
 }
 
-export async function updateGistContent(accessToken: string, gistId: string, data: GistData): Promise<{ updated_at: string }> {
+export async function updateGistContent(
+  accessToken: string,
+  gistId: string,
+  data: GistData
+): Promise<UpdateGistResult> {
   // Update timestamp
   const payload: GistData = {
     ...data,
@@ -245,17 +373,19 @@ export async function updateGistContent(accessToken: string, gistId: string, dat
       description: GIST_NAME,
       files: {
         [GIST_FILENAME]: {
-          content: JSON.stringify(payload, null, 2)
-        }
-      }
-    })
+          content: JSON.stringify(payload, null, 2),
+        },
+      },
+    }),
   });
 
-  if (!res.ok) {
-    const errorText = await res.text();
-    throw new Error(`Failed to update gist ${gistId}: ${res.status} ${errorText}`);
-  }
+  checkResponseErrors(res, `Updating gist ${gistId}`);
 
-  const result = await res.json();
-  return { updated_at: payload.last_updated };
+  const rawEtag = res.headers.get('etag');
+  const etag = rawEtag ? rawEtag.replace(/^W\//, '') : null;
+
+  return {
+    updated_at: payload.last_updated,
+    etag,
+  };
 }
