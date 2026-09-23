@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useBookmarkStore } from '@/store/useBookmarkStore';
 import { Bookmark as BookmarkType } from '@/types';
 import { getFaviconFallback, formatUrl } from '@/lib/utils';
+import { applyRules, extractDomain } from '@/lib/rulesEngine';
 import {
   Bookmark,
   Star,
@@ -25,6 +26,7 @@ export function PopupApp() {
     bookmarks,
     collections,
     tags: availableTags,
+    rules,
     addBookmark,
     updateBookmark,
     deleteBookmark,
@@ -90,9 +92,31 @@ export function PopupApp() {
       } else {
         setExistingBookmark(null);
         setIsSaved(false);
+        const rulesResult = applyRules(
+          {
+            url: currentTab.url,
+            title: currentTab.title || currentTab.url,
+            domain: extractDomain(currentTab.url),
+          },
+          rules
+        );
+        setCollectionId(rulesResult.finalCollectionId || '');
+        setTags(rulesResult.finalTags || []);
       }
+    } else if (currentTab) {
+      // No existing bookmarks loaded yet or empty vault, check rules
+      const rulesResult = applyRules(
+        {
+          url: currentTab.url,
+          title: currentTab.title || currentTab.url,
+          domain: extractDomain(currentTab.url),
+        },
+        rules
+      );
+      setCollectionId(rulesResult.finalCollectionId || '');
+      setTags(rulesResult.finalTags || []);
     }
-  }, [currentTab, bookmarks]);
+  }, [currentTab, bookmarks, rules]);
 
   const openManagerTab = () => {
     if (typeof chrome !== 'undefined' && chrome.tabs) {

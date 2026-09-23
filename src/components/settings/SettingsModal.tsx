@@ -21,11 +21,13 @@ import {
   Layers,
   Sparkles,
   Trash2,
+  Sliders,
 } from 'lucide-react';
 import { parseNetscapeBookmarks, exportToNetscapeHTML } from '@/lib/htmlBookmarks';
 import { importRaindropExport } from '@/lib/raindropImporter';
 import { formatDate } from '@/lib/utils';
 import { ClearVaultView } from './ClearVaultView';
+import { RulesManagerView } from '@/components/rules/RulesManagerView';
 
 const THEMES: { id: ThemePalette; name: string; desc: string; colors: string[] }[] = [
   { id: 'default', name: 'Ocean Glass', desc: 'Modern translucent cyan & blue', colors: ['#0ea5e9', '#2563eb', '#f1f5f9'] },
@@ -46,6 +48,7 @@ export function SettingsModal() {
     bookmarks,
     collections,
     tags,
+    rules,
     settings,
     syncStatus,
     lastSyncedAt,
@@ -57,7 +60,7 @@ export function SettingsModal() {
     logout,
   } = useBookmarkStore();
 
-  const [activeTab, setActiveTab] = useState<'general' | 'import_export' | 'account' | 'clear_vault'>('general');
+  const [activeTab, setActiveTab] = useState<'general' | 'rules' | 'import_export' | 'account' | 'clear_vault'>('general');
   const [importStatus, setImportStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [isImporting, setIsImporting] = useState(false);
   const [patToken, setPatToken] = useState('');
@@ -216,6 +219,22 @@ export function SettingsModal() {
             }`}
           >
             General & Theme
+          </button>
+          <button
+            onClick={() => setActiveTab('rules')}
+            className={`py-3 px-3.5 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 ${
+              activeTab === 'rules'
+                ? 'border-sky-500 text-sky-600 dark:text-sky-400'
+                : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+            }`}
+          >
+            <Sliders size={13} className={activeTab === 'rules' ? 'text-sky-500' : 'text-slate-400'} />
+            <span>Rules</span>
+            {rules.length > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400 text-[10px] font-bold">
+                {rules.length}
+              </span>
+            )}
           </button>
           <button
             onClick={() => setActiveTab('import_export')}
@@ -737,6 +756,10 @@ export function SettingsModal() {
                 </div>
               </div>
             </div>
+          )}
+
+          {activeTab === 'rules' && (
+            <RulesManagerView />
           )}
 
           {activeTab === 'clear_vault' && (

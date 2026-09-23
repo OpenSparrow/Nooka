@@ -1,6 +1,7 @@
 import { Bookmark, GistData } from '@/types';
 import { generateId, getFaviconFallback } from '@/lib/utils';
 import { updateGistContent } from '@/lib/github';
+import { applyRules, extractDomain } from '@/lib/rulesEngine';
 
 // Setup Context Menus on installation
 chrome.runtime.onInstalled.addListener(() => {
@@ -46,8 +47,20 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       collections: [],
       bookmarks: [],
       tags: [],
+      rules: [],
       settings: {},
     };
+
+    // Apply rules to new bookmark
+    const rules = existingData.rules || [];
+    const rulesResult = applyRules(
+      {
+        url,
+        title: title.trim() || url,
+        domain: extractDomain(url),
+      },
+      rules
+    );
 
     const newBookmark: Bookmark = {
       id: generateId(),
@@ -55,17 +68,28 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       title: title.trim() || url,
       description: '',
       favicon,
-      collectionId: null,
-      tags: [],
+      collectionId: rulesResult.finalCollectionId,
+      tags: rulesResult.finalTags,
       isFavorite: false,
       isTrash: false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
 
+    // Ensure new tags are merged into global tags list
+    const existingTagNames = new Set((existingData.tags || []).map((t) => t.name.toLowerCase()));
+    const updatedTags = [...(existingData.tags || [])];
+    for (const t of newBookmark.tags) {
+      if (!existingTagNames.has(t.toLowerCase())) {
+        updatedTags.push({ id: generateId(), name: t });
+        existingTagNames.add(t.toLowerCase());
+      }
+    }
+
     const updatedData: GistData = {
       ...existingData,
       bookmarks: [newBookmark, ...(existingData.bookmarks || [])],
+      tags: updatedTags,
       last_updated: new Date().toISOString(),
     };
 

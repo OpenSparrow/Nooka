@@ -1,5 +1,15 @@
 import { create } from 'zustand';
-import { Bookmark, Collection, Tag, UserSettings, UserProfile, SyncStatus, ViewFilter, GistData } from '@/types';
+import {
+  Bookmark,
+  Collection,
+  Tag,
+  UserSettings,
+  UserProfile,
+  SyncStatus,
+  ViewFilter,
+  GistData,
+  BookmarkRule,
+} from '@/types';
 import {
   loadCachedData,
   saveToCache,
@@ -18,6 +28,7 @@ import {
   updateGistContent,
 } from '@/lib/github';
 import { generateId } from '@/lib/utils';
+import { applyRules, extractDomain } from '@/lib/rulesEngine';
 
 interface BookmarkStore {
   // Auth
@@ -31,6 +42,8 @@ interface BookmarkStore {
   bookmarks: Bookmark[];
   collections: Collection[];
   tags: Tag[];
+  rules: BookmarkRule[];
+  lastRulesUndoSnapshot: { bookmarks: Bookmark[]; tags: Tag[] } | null;
   settings: UserSettings;
 
   // Sync state
@@ -79,6 +92,15 @@ interface BookmarkStore {
   addTag: (name: string, color?: string) => Promise<Tag>;
   deleteTag: (name: string) => Promise<void>;
 
+  // Rules CRUD & Execution
+  addRule: (rule: Omit<BookmarkRule, 'id' | 'order' | 'created_at' | 'updated_at'>) => Promise<BookmarkRule>;
+  updateRule: (id: string, updates: Partial<BookmarkRule>) => Promise<void>;
+  deleteRule: (id: string) => Promise<void>;
+  toggleRule: (id: string) => Promise<void>;
+  reorderRules: (orderedIds: string[]) => Promise<void>;
+  applyRulesBulk: (selectedBookmarkIds?: string[]) => Promise<{ updatedCount: number }>;
+  undoLastRulesBulk: () => Promise<boolean>;
+
   // Bulk selection
   selectedBookmarkIds: string[];
   toggleSelectBookmark: (id: string) => void;
@@ -115,6 +137,8 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
   bookmarks: [],
   collections: [],
   tags: [],
+  rules: [],
+  lastRulesUndoSnapshot: null,
   selectedBookmarkIds: [],
   settings: {
     theme: 'system',
@@ -175,6 +199,7 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
         bookmarks: cached.bookmarks || [],
         collections: cached.collections || [],
         tags: cached.tags || [],
+        rules: cached.rules || [],
         lastSyncedAt: cached.last_updated,
         settings: { ...get().settings, ...cached.settings },
         viewMode: cached.settings?.defaultView || 'grid',
@@ -231,6 +256,7 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
         bookmarks: data.bookmarks || [],
         collections: data.collections || [],
         tags: data.tags || [],
+        rules: data.rules || [],
         lastSyncedAt: data.last_updated,
         syncStatus: 'synced',
         hasUnsyncedChanges: false,
@@ -261,21 +287,34 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
   },
 
   addBookmark: async (data) => {
+    // 1. Evaluate candidate through rules engine
+    const candidate = {
+      url: data.url,
+      title: data.title || data.url,
+      description: data.description || '',
+      tags: data.tags || [],
+      domain: extractDomain(data.url),
+    };
+
+    const rulesResult = applyRules(candidate, get().rules, data.collectionId || null, data.tags || []);
+    const finalCollectionId = rulesResult.finalCollectionId;
+    const finalTags = rulesResult.finalTags;
+
     const newBookmark: Bookmark = {
       id: generateId(),
       url: data.url,
       title: data.title || data.url,
       description: data.description || '',
       favicon: data.favicon,
-      collectionId: data.collectionId || null,
-      tags: data.tags || [],
+      collectionId: finalCollectionId,
+      tags: finalTags,
       isFavorite: data.isFavorite || false,
       isTrash: false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
 
-    // Auto-create tags if any new ones entered
+    // Auto-create tags if any new ones entered or produced by rules
     const existingTagNames = new Set(get().tags.map((t) => t.name.toLowerCase()));
     const newTags = [...get().tags];
     for (const tag of newBookmark.tags) {
@@ -490,6 +529,136 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
     await queuePersistAndSync();
   },
 
+  // Rules CRUD & Execution
+  addRule: async (ruleData) => {
+    const existingRules = get().rules;
+    const newRule: BookmarkRule = {
+      ...ruleData,
+      id: generateId(),
+      order: existingRules.length,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    const updatedRules = [...existingRules, newRule];
+    set({ rules: updatedRules, hasUnsyncedChanges: true });
+    await queuePersistAndSync();
+    return newRule;
+  },
+
+  updateRule: async (id, updates) => {
+    const updatedRules = get().rules.map((r) =>
+      r.id === id ? { ...r, ...updates, updated_at: new Date().toISOString() } : r
+    );
+    set({ rules: updatedRules, hasUnsyncedChanges: true });
+    await queuePersistAndSync();
+  },
+
+  deleteRule: async (id) => {
+    const filtered = get().rules.filter((r) => r.id !== id);
+    const reordered = filtered.map((r, idx) => ({ ...r, order: idx }));
+    set({ rules: reordered, hasUnsyncedChanges: true });
+    await queuePersistAndSync();
+  },
+
+  toggleRule: async (id) => {
+    const updated = get().rules.map((r) =>
+      r.id === id ? { ...r, enabled: !r.enabled, updated_at: new Date().toISOString() } : r
+    );
+    set({ rules: updated, hasUnsyncedChanges: true });
+    await queuePersistAndSync();
+  },
+
+  reorderRules: async (orderedIds) => {
+    const idToRule = new Map(get().rules.map((r) => [r.id, r]));
+    const reordered: BookmarkRule[] = [];
+    orderedIds.forEach((id, idx) => {
+      const rule = idToRule.get(id);
+      if (rule) {
+        reordered.push({ ...rule, order: idx, updated_at: new Date().toISOString() });
+        idToRule.delete(id);
+      }
+    });
+    Array.from(idToRule.values()).forEach((rule) => {
+      reordered.push({ ...rule, order: reordered.length, updated_at: new Date().toISOString() });
+    });
+
+    set({ rules: reordered, hasUnsyncedChanges: true });
+    await queuePersistAndSync();
+  },
+
+  applyRulesBulk: async (selectedBookmarkIds) => {
+    const { bookmarks, rules, tags } = get();
+    // Save snapshot for undo
+    const undoSnapshot = {
+      bookmarks: JSON.parse(JSON.stringify(bookmarks)),
+      tags: JSON.parse(JSON.stringify(tags)),
+    };
+
+    const targetIds = selectedBookmarkIds ? new Set(selectedBookmarkIds) : null;
+    let updatedCount = 0;
+    const globalTagNames = new Set(tags.map((t) => t.name.toLowerCase()));
+    const newGlobalTags = [...tags];
+
+    const updatedBookmarks = bookmarks.map((bm) => {
+      if (bm.isTrash) return bm;
+      if (targetIds && !targetIds.has(bm.id)) return bm;
+
+      const candidate = {
+        url: bm.url,
+        title: bm.title,
+        description: bm.description,
+        tags: bm.tags,
+        domain: extractDomain(bm.url),
+      };
+
+      const result = applyRules(candidate, rules, bm.collectionId, bm.tags);
+      if (!result.hasChanges) return bm;
+
+      updatedCount++;
+
+      // Collect any newly added tags to global tags list
+      for (const t of result.addedTags) {
+        if (!globalTagNames.has(t.toLowerCase())) {
+          newGlobalTags.push({ id: generateId(), name: t });
+          globalTagNames.add(t.toLowerCase());
+        }
+      }
+
+      return {
+        ...bm,
+        collectionId: result.finalCollectionId,
+        tags: result.finalTags,
+        updated_at: new Date().toISOString(),
+      };
+    });
+
+    set({
+      bookmarks: updatedBookmarks,
+      tags: newGlobalTags,
+      lastRulesUndoSnapshot: undoSnapshot,
+      hasUnsyncedChanges: true,
+    });
+
+    await queuePersistAndSync();
+    return { updatedCount };
+  },
+
+  undoLastRulesBulk: async () => {
+    const snapshot = get().lastRulesUndoSnapshot;
+    if (!snapshot) return false;
+
+    set({
+      bookmarks: snapshot.bookmarks,
+      tags: snapshot.tags,
+      lastRulesUndoSnapshot: null,
+      hasUnsyncedChanges: true,
+    });
+
+    await queuePersistAndSync();
+    return true;
+  },
+
   // Bulk actions
   toggleSelectBookmark: (id) =>
     set((state) => ({
@@ -603,6 +772,7 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
       collections: get().collections,
       bookmarks: get().bookmarks,
       tags: get().tags,
+      rules: get().rules,
       settings: get().settings,
     };
   },
@@ -613,6 +783,7 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
         bookmarks: imported.bookmarks || [],
         collections: imported.collections || [],
         tags: imported.tags || [],
+        rules: imported.rules || [],
         hasUnsyncedChanges: true,
       });
     } else {
@@ -706,10 +877,35 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
         }
       }
 
+      // 4. Process rules (merge by name)
+      const existingRuleNames = new Set(get().rules.map((r) => r.name.toLowerCase().trim()));
+      const mergedRules = [...get().rules];
+      for (const rule of imported.rules || []) {
+        const norm = rule.name.toLowerCase().trim();
+        if (!existingRuleNames.has(norm)) {
+          // Remap collectionId in actions if needed
+          const remappedActions = (rule.actions || []).map((act) => {
+            if (act.type === 'set_collection' && act.collectionId && oldIdToTargetId.has(act.collectionId)) {
+              return { ...act, collectionId: oldIdToTargetId.get(act.collectionId)! };
+            }
+            return act;
+          });
+
+          mergedRules.push({
+            ...rule,
+            id: generateId(),
+            order: mergedRules.length,
+            actions: remappedActions,
+          });
+          existingRuleNames.add(norm);
+        }
+      }
+
       set({
         bookmarks: mergedBookmarks,
         collections: mergedCollections,
         tags: mergedTags,
+        rules: mergedRules,
         hasUnsyncedChanges: true,
       });
     }
@@ -769,6 +965,20 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
     // Filter tags
     const updatedTags = tags.filter((t) => !toDeleteTagNames.has(t.name.toLowerCase().trim()));
 
+    // Clean up rules references if any collection or tag deleted
+    const updatedRules = get().rules.map((rule) => ({
+      ...rule,
+      actions: rule.actions.map((act) => {
+        if (act.type === 'set_collection' && act.collectionId && toDeleteColIds.has(act.collectionId)) {
+          return { ...act, collectionId: null };
+        }
+        if (act.type === 'add_tags' && act.tags) {
+          return { ...act, tags: act.tags.filter((t) => !toDeleteTagNames.has(t.toLowerCase().trim())) };
+        }
+        return act;
+      }),
+    }));
+
     // Reset activeFilter if pointing to a deleted item
     let updatedActiveFilter = activeFilter;
     if (activeFilter.type === 'collection' && toDeleteColIds.has(activeFilter.id)) {
@@ -784,6 +994,7 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
       bookmarks: updatedBookmarks,
       collections: updatedCollections,
       tags: updatedTags,
+      rules: updatedRules,
       activeFilter: updatedActiveFilter,
       selectedBookmarkIds: updatedSelectedBmIds,
       hasUnsyncedChanges: true,

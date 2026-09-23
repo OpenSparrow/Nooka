@@ -46,6 +46,39 @@ export interface UserSettings {
   sortBy: 'created_desc' | 'created_asc' | 'title_asc' | 'title_desc';
 }
 
+export type RuleField = 'url' | 'title' | 'domain' | 'tags' | 'description';
+export type RuleOperator = 'contains' | 'starts_with' | 'ends_with' | 'exact' | 'regex';
+
+export interface RuleCondition {
+  id: string;
+  field: RuleField;
+  operator: RuleOperator;
+  value: string;
+  caseSensitive?: boolean;
+}
+
+export type RuleActionType = 'add_tags' | 'set_collection';
+
+export interface RuleAction {
+  id: string;
+  type: RuleActionType;
+  tags?: string[];
+  collectionId?: string | null;
+}
+
+export interface BookmarkRule {
+  id: string;
+  name: string;
+  enabled: boolean;
+  order: number;
+  stopOnMatch: boolean;
+  conditionLogic: 'AND' | 'OR';
+  conditions: RuleCondition[];
+  actions: RuleAction[];
+  created_at: string;
+  updated_at: string;
+}
+
 export interface GistData {
   version: number;
   app: string;
@@ -53,6 +86,7 @@ export interface GistData {
   collections: Collection[];
   bookmarks: Bookmark[];
   tags: Tag[];
+  rules?: BookmarkRule[];
   settings: Partial<UserSettings>;
 }
 

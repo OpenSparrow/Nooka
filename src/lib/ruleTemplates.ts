@@ -1,0 +1,145 @@
+import { RuleField, RuleOperator } from '@/types';
+
+export interface RuleTemplate {
+  id: string;
+  title: string;
+  description: string;
+  category: 'Code & Dev' | 'Media & Video' | 'Reading & Articles' | 'Documents & Research' | 'Social & Community';
+  ruleName: string;
+  field: RuleField;
+  operator: RuleOperator;
+  pattern: string;
+  sampleUrl: string;
+  sampleTitle: string;
+  suggestedTags: string[];
+  stopOnMatch: boolean;
+}
+
+export const RULE_TEMPLATES: RuleTemplate[] = [
+  {
+    id: 'github-pr-issues',
+    title: 'GitHub PRs & Issues',
+    description: 'Matches GitHub Pull Requests, Issues, and Discussion threads',
+    category: 'Code & Dev',
+    ruleName: 'GitHub Pull Requests & Issues',
+    field: 'url',
+    operator: 'regex',
+    pattern: '^https?://github\\.com/[^/]+/[^/]+/(pull|issues|discussions)/\\d+',
+    sampleUrl: 'https://github.com/facebook/react/pull/28900',
+    sampleTitle: 'Fix: optimize concurrent rendering tree traversal',
+    suggestedTags: ['github', 'dev', 'code-review'],
+    stopOnMatch: true,
+  },
+  {
+    id: 'youtube-videos',
+    title: 'YouTube Videos & Shorts',
+    description: 'Matches full YouTube video pages, youtu.be links, and shorts',
+    category: 'Media & Video',
+    ruleName: 'YouTube Videos',
+    field: 'url',
+    operator: 'regex',
+    pattern: '^https?://(?:www\\.)?(?:youtube\\.com/(?:watch\\?v=|shorts/)|youtu\\.be/)[a-zA-Z0-9_-]+',
+    sampleUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    sampleTitle: 'Rick Astley - Never Gonna Give You Up (Official Music Video)',
+    suggestedTags: ['video', 'youtube', 'watch-later'],
+    stopOnMatch: false,
+  },
+  {
+    id: 'substack-medium',
+    title: 'Substack & Medium Articles',
+    description: 'Matches blog posts, essays, and newsletters hosted on Substack and Medium',
+    category: 'Reading & Articles',
+    ruleName: 'Newsletters & Longform Reads',
+    field: 'url',
+    operator: 'regex',
+    pattern: '^https?://([a-zA-Z0-9_-]+\\.substack\\.com/p/|medium\\.com/|[^/]+\\.medium\\.com/)',
+    sampleUrl: 'https://danluu.substack.com/p/software-engineering-deep-dive',
+    sampleTitle: 'Software Engineering at Scale — Dan Luu',
+    suggestedTags: ['reading', 'newsletter', 'longform'],
+    stopOnMatch: false,
+  },
+  {
+    id: 'reddit-threads',
+    title: 'Reddit Comments & Discussions',
+    description: 'Matches Reddit post discussion threads across standard and old interfaces',
+    category: 'Social & Community',
+    ruleName: 'Reddit Discussions',
+    field: 'url',
+    operator: 'regex',
+    pattern: '^https?://(?:www\\.|old\\.)?reddit\\.com/r/[^/]+/comments/',
+    sampleUrl: 'https://www.reddit.com/r/webdev/comments/17q3xyz/best_tools_for_developers/',
+    sampleTitle: 'What are your favorite developer productivity tools in 2026? : webdev',
+    suggestedTags: ['reddit', 'discussion', 'community'],
+    stopOnMatch: false,
+  },
+  {
+    id: 'pdf-documents',
+    title: 'PDF Files & Whitepapers',
+    description: 'Matches URLs ending with .pdf, including parameters and query strings',
+    category: 'Documents & Research',
+    ruleName: 'PDF Documents & Papers',
+    field: 'url',
+    operator: 'regex',
+    pattern: '\\.(?:pdf)(?:\\?.*)?$',
+    sampleUrl: 'https://arxiv.org/pdf/1706.03762.pdf',
+    sampleTitle: 'Attention Is All You Need — Vaswani et al.',
+    suggestedTags: ['pdf', 'document', 'research'],
+    stopOnMatch: true,
+  },
+  {
+    id: 'twitter-x',
+    title: 'Twitter / X Posts & Threads',
+    description: 'Matches specific tweet and status permalinks on twitter.com and x.com',
+    category: 'Social & Community',
+    ruleName: 'Twitter / X Statuses',
+    field: 'url',
+    operator: 'regex',
+    pattern: '^https?://(?:www\\.)?(?:twitter\\.com|x\\.com)/[^/]+/status/\\d+',
+    sampleUrl: 'https://x.com/levelsio/status/1749876543210',
+    sampleTitle: 'Pieter Levels on X: "Building indie startups in 2026..."',
+    suggestedTags: ['social', 'twitter', 'tweet'],
+    stopOnMatch: false,
+  },
+  {
+    id: 'arxiv-papers',
+    title: 'arXiv Research Papers',
+    description: 'Matches arXiv abstract and PDF research preprints',
+    category: 'Documents & Research',
+    ruleName: 'arXiv Academic Papers',
+    field: 'url',
+    operator: 'regex',
+    pattern: '^https?://arxiv\\.org/(?:abs|pdf)/\\d+\\.\\d+',
+    sampleUrl: 'https://arxiv.org/abs/2303.08774',
+    sampleTitle: 'GPT-4 Technical Report — OpenAI',
+    suggestedTags: ['research', 'ai', 'arxiv', 'paper'],
+    stopOnMatch: true,
+  },
+  {
+    id: 'dev-docs',
+    title: 'Developer Documentation',
+    description: 'Matches MDN Web Docs, DevDocs, and docs.* subdomains',
+    category: 'Code & Dev',
+    ruleName: 'Developer Documentation',
+    field: 'url',
+    operator: 'regex',
+    pattern: '^https?://(?:developer\\.mozilla\\.org|docs\\.[^/]+|devdocs\\.io)',
+    sampleUrl: 'https://developer.mozilla.org/en-US/docs/Web/API/Intersection_Observer_API',
+    sampleTitle: 'Intersection Observer API - Web APIs | MDN',
+    suggestedTags: ['dev', 'docs', 'reference'],
+    stopOnMatch: false,
+  },
+  {
+    id: 'hacker-news',
+    title: 'Hacker News Items',
+    description: 'Matches Y Combinator Hacker News item and comment threads',
+    category: 'Social & Community',
+    ruleName: 'Hacker News Stories',
+    field: 'url',
+    operator: 'regex',
+    pattern: '^https?://news\\.ycombinator\\.com/item\\?id=\\d+',
+    sampleUrl: 'https://news.ycombinator.com/item?id=38123456',
+    sampleTitle: 'Show HN: Nooka — Glassmorphism Bookmark Vault | Hacker News',
+    suggestedTags: ['tech', 'hackernews', 'discussion'],
+    stopOnMatch: false,
+  },
+];
