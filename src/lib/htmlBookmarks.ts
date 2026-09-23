@@ -1,9 +1,10 @@
-import { Bookmark, Collection } from '@/types';
+import { Bookmark, Collection, Tag } from '@/types';
 import { generateId } from '@/lib/utils';
 
 export interface ParsedBookmarks {
   bookmarks: Bookmark[];
   collections: Collection[];
+  tags?: Tag[];
 }
 
 export function parseNetscapeBookmarks(htmlContent: string): ParsedBookmarks {
@@ -30,7 +31,7 @@ export function parseNetscapeBookmarks(htmlContent: string): ParsedBookmarks {
         });
       }
     }
-    return { bookmarks, collections: [] };
+    return { bookmarks, collections: [], tags: [] };
   }
 
   const parser = new DOMParser();
@@ -38,30 +39,42 @@ export function parseNetscapeBookmarks(htmlContent: string): ParsedBookmarks {
 
   const bookmarks: Bookmark[] = [];
   const collections: Collection[] = [];
-  const collectionMap = new Map<string, string>(); // name -> id
+  const tagNames = new Set<string>();
 
-  function traverse(node: Element, currentCollectionId: string | null) {
-    for (const child of Array.from(node.children)) {
+  function traverse(container: Element, currentCollectionId: string | null) {
+    const children = Array.from(container.children);
+    for (let i = 0; i < children.length; i++) {
+      const child = children[i];
+
       if (child.tagName === 'DT') {
-        // Check if this DT contains a folder header (H3) or a bookmark link (A)
-        const h3 = child.querySelector(':scope > h3');
-        const link = child.querySelector(':scope > a');
-        const subDl = child.querySelector(':scope > dl');
+        const h3 = child.querySelector(':scope > h3') || child.querySelector('h3');
+        const link = child.querySelector(':scope > a') || child.querySelector('a');
 
         if (h3) {
           const folderName = h3.textContent?.trim() || 'Untitled Folder';
-          let colId = collectionMap.get(folderName.toLowerCase());
-          if (!colId) {
-            colId = generateId();
-            collectionMap.set(folderName.toLowerCase(), colId);
-            collections.push({
-              id: colId,
-              name: folderName,
-              parentId: currentCollectionId,
-              icon: 'Folder',
-              color: '#3b82f6',
-              created_at: new Date().toISOString(),
-            });
+          const colId = generateId();
+          collections.push({
+            id: colId,
+            name: folderName,
+            parentId: currentCollectionId,
+            icon: 'Folder',
+            color: '#3b82f6',
+            created_at: new Date().toISOString(),
+          });
+
+          // Check if subDl is inside this DT (standard Chrome unclosed DT format)
+          let subDl = child.querySelector(':scope > dl') || child.querySelector('dl');
+
+          // If not inside DT, check subsequent sibling element for DL or DD containing DL
+          if (!subDl && i + 1 < children.length) {
+            const nextEl = children[i + 1];
+            if (nextEl.tagName === 'DL') {
+              subDl = nextEl;
+              i++; // consume sibling DL so it's not traversed at parent level
+            } else if (nextEl.tagName === 'DD') {
+              subDl = nextEl.querySelector('dl');
+              i++; // consume sibling DD
+            }
           }
 
           if (subDl) {
@@ -71,20 +84,26 @@ export function parseNetscapeBookmarks(htmlContent: string): ParsedBookmarks {
           const url = link.getAttribute('href');
           if (url && (url.startsWith('http://') || url.startsWith('https://'))) {
             const title = link.textContent?.trim() || url;
-            const icon = link.getAttribute('icon');
+            const icon = link.getAttribute('icon') || link.getAttribute('icon_uri');
             const addDate = link.getAttribute('add_date');
-            const tagsAttr = link.getAttribute('tags');
+            const tagsAttr = link.getAttribute('tags') || link.getAttribute('tag');
 
             let created_at = new Date().toISOString();
             if (addDate) {
               const timestamp = parseInt(addDate, 10);
               if (!isNaN(timestamp)) {
-                // If unix seconds vs ms
                 created_at = new Date(timestamp > 1e11 ? timestamp : timestamp * 1000).toISOString();
               }
             }
 
-            const tags = tagsAttr ? tagsAttr.split(',').map((t) => t.trim()).filter(Boolean) : [];
+            const tags = tagsAttr
+              ? tagsAttr
+                  .split(',')
+                  .map((t) => t.trim().toLowerCase().replace(/^#/, ''))
+                  .filter(Boolean)
+              : [];
+
+            tags.forEach((t) => tagNames.add(t));
 
             bookmarks.push({
               id: generateId(),
@@ -103,6 +122,11 @@ export function parseNetscapeBookmarks(htmlContent: string): ParsedBookmarks {
         }
       } else if (child.tagName === 'DL') {
         traverse(child, currentCollectionId);
+      } else if (child.tagName === 'DD') {
+        const nestedDl = child.querySelector('dl');
+        if (nestedDl) {
+          traverse(nestedDl, currentCollectionId);
+        }
       }
     }
   }
@@ -121,7 +145,7 @@ export function parseNetscapeBookmarks(htmlContent: string): ParsedBookmarks {
           url,
           title: link.textContent?.trim() || url,
           description: '',
-          favicon: link.getAttribute('icon') || undefined,
+          favicon: link.getAttribute('icon') || link.getAttribute('icon_uri') || undefined,
           collectionId: null,
           tags: [],
           isFavorite: false,
@@ -133,7 +157,13 @@ export function parseNetscapeBookmarks(htmlContent: string): ParsedBookmarks {
     });
   }
 
-  return { bookmarks, collections };
+  const tags: Tag[] = Array.from(tagNames).map((t) => ({
+    id: generateId(),
+    name: t,
+    color: '#6366f1',
+  }));
+
+  return { bookmarks, collections, tags };
 }
 
 export function exportToNetscapeHTML(bookmarks: Bookmark[], collections: Collection[]): string {

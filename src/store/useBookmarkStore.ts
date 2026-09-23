@@ -96,6 +96,11 @@ interface BookmarkStore {
   syncWithGist: (forcePush?: boolean) => Promise<void>;
   importData: (imported: Partial<GistData>, overwrite?: boolean) => Promise<void>;
   exportData: () => GistData;
+  clearVault: (options: {
+    bookmarkIds?: string[];
+    collectionIds?: string[];
+    tagNames?: string[];
+  }) => Promise<{ deletedBookmarks: number; deletedCollections: number; deletedTags: number }>;
 }
 
 let syncDebounceTimer: NodeJS.Timeout | null = null;
@@ -611,14 +616,63 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
         hasUnsyncedChanges: true,
       });
     } else {
+      // 1. Process collections FIRST and establish ID mapping: oldId -> targetId
+      const oldIdToTargetId = new Map<string, string>();
+      const existingCollections = get().collections;
+      const existingColByName = new Map<string, Collection>(
+        existingCollections.map((c) => [c.name.toLowerCase().trim(), c])
+      );
+      const existingColById = new Set<string>(existingCollections.map((c) => c.id));
+      const mergedCollections = [...existingCollections];
+
+      for (const col of imported.collections || []) {
+        const normalizedName = col.name.toLowerCase().trim();
+        const existingCol = existingColByName.get(normalizedName);
+        if (existingCol) {
+          oldIdToTargetId.set(col.id, existingCol.id);
+        } else {
+          // If col.id already exists in store, generate a new id to avoid collisions
+          const targetId = existingColById.has(col.id) ? generateId() : col.id;
+          oldIdToTargetId.set(col.id, targetId);
+          existingColById.add(targetId);
+
+          const newCol: Collection = {
+            ...col,
+            id: targetId,
+            parentId: col.parentId, // will remap below
+            created_at: col.created_at || new Date().toISOString(),
+          };
+          mergedCollections.push(newCol);
+          existingColByName.set(normalizedName, newCol);
+        }
+      }
+
+      // Remap parentId for newly merged collections
+      for (const col of mergedCollections) {
+        if (col.parentId && oldIdToTargetId.has(col.parentId)) {
+          col.parentId = oldIdToTargetId.get(col.parentId)!;
+        }
+      }
+
+      // 2. Process bookmarks and remap their collectionId
       const existingBmUrls = new Set(get().bookmarks.map((bm) => bm.url.toLowerCase()));
       const mergedBookmarks = [...get().bookmarks];
 
       for (const bm of imported.bookmarks || []) {
         if (!existingBmUrls.has(bm.url.toLowerCase())) {
+          let remappedCollectionId: string | null = null;
+          if (bm.collectionId) {
+            if (oldIdToTargetId.has(bm.collectionId)) {
+              remappedCollectionId = oldIdToTargetId.get(bm.collectionId)!;
+            } else if (existingColById.has(bm.collectionId)) {
+              remappedCollectionId = bm.collectionId;
+            }
+          }
+
           mergedBookmarks.push({
             ...bm,
             id: generateId(),
+            collectionId: remappedCollectionId,
             created_at: bm.created_at || new Date().toISOString(),
             updated_at: bm.updated_at || new Date().toISOString(),
           });
@@ -626,28 +680,29 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
         }
       }
 
-      const existingColNames = new Set(get().collections.map((c) => c.name.toLowerCase()));
-      const mergedCollections = [...get().collections];
-      for (const col of imported.collections || []) {
-        if (!existingColNames.has(col.name.toLowerCase())) {
-          mergedCollections.push({
-            ...col,
-            id: generateId(),
-            created_at: col.created_at || new Date().toISOString(),
-          });
-          existingColNames.add(col.name.toLowerCase());
+      // 3. Process tags (from imported.tags AND from all imported bookmarks)
+      const existingTagNames = new Set(get().tags.map((t) => t.name.toLowerCase().trim()));
+      const mergedTags = [...get().tags];
+
+      const allImportedTagNames = new Set<string>();
+      for (const tag of imported.tags || []) {
+        if (tag.name) allImportedTagNames.add(tag.name.toLowerCase().trim());
+      }
+      for (const bm of imported.bookmarks || []) {
+        for (const t of bm.tags || []) {
+          const clean = t.toLowerCase().trim().replace(/^#/, '');
+          if (clean) allImportedTagNames.add(clean);
         }
       }
 
-      const existingTagNames = new Set(get().tags.map((t) => t.name.toLowerCase()));
-      const mergedTags = [...get().tags];
-      for (const tag of imported.tags || []) {
-        if (!existingTagNames.has(tag.name.toLowerCase())) {
+      for (const tagName of allImportedTagNames) {
+        if (!existingTagNames.has(tagName)) {
           mergedTags.push({
-            ...tag,
             id: generateId(),
+            name: tagName,
+            color: '#6366f1',
           });
-          existingTagNames.add(tag.name.toLowerCase());
+          existingTagNames.add(tagName);
         }
       }
 
@@ -660,6 +715,87 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
     }
 
     await queuePersistAndSync();
+  },
+
+  clearVault: async (options) => {
+    const { bookmarkIds = [], collectionIds = [], tagNames = [] } = options;
+    const { bookmarks, collections, tags, activeFilter, selectedBookmarkIds } = get();
+
+    // 1. Recursive collection IDs to delete
+    const toDeleteColIds = new Set<string>(collectionIds);
+    let added = true;
+    while (added) {
+      added = false;
+      for (const col of collections) {
+        if (col.parentId && toDeleteColIds.has(col.parentId) && !toDeleteColIds.has(col.id)) {
+          toDeleteColIds.add(col.id);
+          added = true;
+        }
+      }
+    }
+
+    // 2. Bookmarks to delete
+    const toDeleteBmIds = new Set<string>(bookmarkIds);
+
+    // 3. Tags to delete
+    const toDeleteTagNames = new Set<string>(tagNames.map((t) => t.toLowerCase().trim()));
+
+    // Filter bookmarks:
+    // Remove deleted bookmarks. For remaining bookmarks, unassign deleted collections and strip deleted tags.
+    const updatedBookmarks = bookmarks
+      .filter((bm) => !toDeleteBmIds.has(bm.id))
+      .map((bm) => {
+        let changed = false;
+        let newColId = bm.collectionId;
+        if (bm.collectionId && toDeleteColIds.has(bm.collectionId)) {
+          newColId = null;
+          changed = true;
+        }
+
+        let newTags = bm.tags;
+        if (bm.tags.some((t) => toDeleteTagNames.has(t.toLowerCase().trim()))) {
+          newTags = bm.tags.filter((t) => !toDeleteTagNames.has(t.toLowerCase().trim()));
+          changed = true;
+        }
+
+        return changed
+          ? { ...bm, collectionId: newColId, tags: newTags, updated_at: new Date().toISOString() }
+          : bm;
+      });
+
+    // Filter collections
+    const updatedCollections = collections.filter((c) => !toDeleteColIds.has(c.id));
+
+    // Filter tags
+    const updatedTags = tags.filter((t) => !toDeleteTagNames.has(t.name.toLowerCase().trim()));
+
+    // Reset activeFilter if pointing to a deleted item
+    let updatedActiveFilter = activeFilter;
+    if (activeFilter.type === 'collection' && toDeleteColIds.has(activeFilter.id)) {
+      updatedActiveFilter = { type: 'all' };
+    } else if (activeFilter.type === 'tag' && toDeleteTagNames.has(activeFilter.name.toLowerCase().trim())) {
+      updatedActiveFilter = { type: 'all' };
+    }
+
+    // Clean up selectedBookmarkIds
+    const updatedSelectedBmIds = selectedBookmarkIds.filter((id) => !toDeleteBmIds.has(id));
+
+    set({
+      bookmarks: updatedBookmarks,
+      collections: updatedCollections,
+      tags: updatedTags,
+      activeFilter: updatedActiveFilter,
+      selectedBookmarkIds: updatedSelectedBmIds,
+      hasUnsyncedChanges: true,
+    });
+
+    await queuePersistAndSync();
+
+    return {
+      deletedBookmarks: toDeleteBmIds.size,
+      deletedCollections: toDeleteColIds.size,
+      deletedTags: toDeleteTagNames.size,
+    };
   },
 
   syncWithGist: async (forcePush = false) => {

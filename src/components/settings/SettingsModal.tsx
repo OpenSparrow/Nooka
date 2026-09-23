@@ -20,10 +20,12 @@ import {
   Check,
   Layers,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { parseNetscapeBookmarks, exportToNetscapeHTML } from '@/lib/htmlBookmarks';
 import { importRaindropExport } from '@/lib/raindropImporter';
 import { formatDate } from '@/lib/utils';
+import { ClearVaultView } from './ClearVaultView';
 
 const THEMES: { id: ThemePalette; name: string; desc: string; colors: string[] }[] = [
   { id: 'default', name: 'Ocean Glass', desc: 'Modern translucent cyan & blue', colors: ['#0ea5e9', '#2563eb', '#f1f5f9'] },
@@ -55,7 +57,7 @@ export function SettingsModal() {
     logout,
   } = useBookmarkStore();
 
-  const [activeTab, setActiveTab] = useState<'general' | 'import_export' | 'account'>('general');
+  const [activeTab, setActiveTab] = useState<'general' | 'import_export' | 'account' | 'clear_vault'>('general');
   const [importStatus, setImportStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [isImporting, setIsImporting] = useState(false);
   const [patToken, setPatToken] = useState('');
@@ -131,16 +133,16 @@ export function SettingsModal() {
     setImportStatus(null);
     try {
       const htmlText = await file.text();
-      const { bookmarks: parsedBookmarks, collections: parsedCollections } = parseNetscapeBookmarks(htmlText);
+      const { bookmarks: parsedBookmarks, collections: parsedCollections, tags: parsedTags } = parseNetscapeBookmarks(htmlText);
 
       if (!parsedBookmarks.length && !parsedCollections.length) {
         throw new Error('No valid bookmarks or folders found in this HTML file.');
       }
 
-      await importData({ bookmarks: parsedBookmarks, collections: parsedCollections }, false);
+      await importData({ bookmarks: parsedBookmarks, collections: parsedCollections, tags: parsedTags }, false);
       setImportStatus({
         type: 'success',
-        message: `Imported ${parsedBookmarks.length} browser bookmarks and ${parsedCollections.length} folders successfully!`,
+        message: `Imported ${parsedBookmarks.length} browser bookmarks, ${parsedCollections.length} folders, and ${(parsedTags || []).length} tags successfully!`,
       });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to parse bookmark HTML file.';
@@ -234,6 +236,17 @@ export function SettingsModal() {
             }`}
           >
             GitHub Account & Gist
+          </button>
+          <button
+            onClick={() => setActiveTab('clear_vault')}
+            className={`py-3 px-3.5 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 ${
+              activeTab === 'clear_vault'
+                ? 'border-rose-500 text-rose-600 dark:text-rose-400'
+                : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+            }`}
+          >
+            <Trash2 size={13} className={activeTab === 'clear_vault' ? 'text-rose-500' : 'text-slate-400'} />
+            <span>Clear Vault</span>
           </button>
         </div>
 
@@ -535,6 +548,27 @@ export function SettingsModal() {
                   </button>
                 </div>
               </div>
+
+              {/* Clear & Reset Vault Quick Action Card */}
+              <div className="glass-card p-4.5 rounded-2xl space-y-2.5 border-l-4 border-l-rose-500 bg-rose-500/5">
+                <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
+                  <Trash2 size={16} />
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    Clear & Reset Vault
+                  </h4>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Need a clean slate? Open the Clear Vault manager to selectively or completely wipe categories, tags, and bookmarks with confirmation.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('clear_vault')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 text-white rounded-xl text-xs font-semibold shadow-sm transition-all cursor-pointer"
+                >
+                  <Trash2 size={13} />
+                  <span>Open Clear Vault Manager</span>
+                </button>
+              </div>
             </div>
           )}
 
@@ -703,6 +737,10 @@ export function SettingsModal() {
                 </div>
               </div>
             </div>
+          )}
+
+          {activeTab === 'clear_vault' && (
+            <ClearVaultView />
           )}
         </div>
       </div>
