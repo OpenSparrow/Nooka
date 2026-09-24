@@ -5,14 +5,14 @@ import { Navbar } from '@/components/navbar/Navbar';
 import { BookmarkGrid } from '@/components/bookmarks/BookmarkGrid';
 import { BookmarkModal } from '@/components/bookmarks/BookmarkModal';
 import { CollectionModal } from '@/components/collections/CollectionModal';
-import { SettingsModal } from '@/components/settings/SettingsModal';
+import { SettingsPage } from '@/components/settings/SettingsPage';
 import { ConflictResolutionModal } from '@/components/sync/ConflictResolutionModal';
 import { ThemeHandler } from '@/components/layout/ThemeHandler';
 import { AuroraCanvas } from '@/components/layout/AuroraCanvas';
 import { Loader2, Bookmark as BookmarkIcon } from 'lucide-react';
 
 export function ManagerApp() {
-  const { init, isInitialized } = useBookmarkStore();
+  const { init, isInitialized, activeFilter } = useBookmarkStore();
 
   useEffect(() => {
     init();
@@ -47,16 +47,21 @@ export function ManagerApp() {
 
       {/* Main Content Area */}
       <main className="relative z-10 flex-1 min-w-0 flex flex-col min-h-screen">
-        <Navbar />
-        <div className="flex-1 overflow-y-auto">
-          <BookmarkGrid />
-        </div>
+        {activeFilter.type === 'settings' ? (
+          <SettingsPage />
+        ) : (
+          <>
+            <Navbar />
+            <div className="flex-1 overflow-y-auto">
+              <BookmarkGrid />
+            </div>
+          </>
+        )}
       </main>
 
       {/* Glass Modals */}
       <BookmarkModal />
       <CollectionModal />
-      <SettingsModal />
       <ConflictResolutionModal />
     </div>
   );

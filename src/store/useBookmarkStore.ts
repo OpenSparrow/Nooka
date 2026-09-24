@@ -195,6 +195,10 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
   setMobileSidebarOpen: (isMobileSidebarOpen) => set({ isMobileSidebarOpen }),
 
   openModal: (modal, payload) => {
+    if (modal === 'settings') {
+      set({ activeFilter: { type: 'settings' }, isMobileSidebarOpen: false, activeModal: null });
+      return;
+    }
     if (modal === 'edit_bookmark') {
       set({ activeModal: modal, editingBookmark: payload as Bookmark });
     } else if (modal === 'edit_collection') {

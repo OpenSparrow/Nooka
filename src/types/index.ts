@@ -111,7 +111,8 @@ export type ViewFilter =
   | { type: 'unsorted' }
   | { type: 'trash' }
   | { type: 'collection'; id: string }
-  | { type: 'tag'; name: string };
+  | { type: 'tag'; name: string }
+  | { type: 'settings' };
 
 // Sync Conflict & Logging Models
 export type SyncLogStatus = 'clean_push' | 'clean_pull' | 'auto_merged' | 'manual_resolved' | 'error';
