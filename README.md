@@ -123,6 +123,20 @@ load the existing private `Nooka-Bookmarks` Gist. Browser extensions and mobile 
 separate credential storage, so the token must be entered once on each device. The mobile app
 caches its app shell for offline launches and never caches GitHub API responses.
 
+### Native Android app
+
+The Flutter application lives in `flutter_app/`. It uses the same private Gist and token, stores
+the token in Android secure storage, and keeps an offline bookmark cache on the device.
+
+```bash
+cd flutter_app
+flutter pub get
+flutter run
+flutter build apk --release
+```
+
+The APK is written to `flutter_app/build/app/outputs/flutter-apk/app-release.apk`.
+
 ---
 
 ## 🛠️ Development & Building from Source
