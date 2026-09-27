@@ -9,10 +9,15 @@ import { SettingsPage } from '@/components/settings/SettingsPage';
 import { ConflictResolutionModal } from '@/components/sync/ConflictResolutionModal';
 import { ThemeHandler } from '@/components/layout/ThemeHandler';
 import { AuroraCanvas } from '@/components/layout/AuroraCanvas';
+import { MobileLogin } from '@/mobile/MobileLogin';
 import { Loader2, Bookmark as BookmarkIcon } from 'lucide-react';
 
-export function ManagerApp() {
-  const { init, isInitialized, activeFilter } = useBookmarkStore();
+interface ManagerAppProps {
+  requireAuthentication?: boolean;
+}
+
+export function ManagerApp({ requireAuthentication = false }: ManagerAppProps) {
+  const { init, isInitialized, isAuthenticated, activeFilter } = useBookmarkStore();
 
   useEffect(() => {
     init();
@@ -34,6 +39,10 @@ export function ManagerApp() {
         </div>
       </div>
     );
+  }
+
+  if (requireAuthentication && !isAuthenticated) {
+    return <MobileLogin />;
   }
 
   return (

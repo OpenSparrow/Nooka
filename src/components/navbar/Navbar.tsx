@@ -80,7 +80,7 @@ export function Navbar() {
       </div>
 
       {/* Middle: Glass Search Bar */}
-      <div className="flex-1 max-w-md mx-2 sm:mx-6">
+      <div className="min-w-0 flex-1 max-w-md mx-2 sm:mx-6">
         <div className="relative">
           <Search
             size={15}

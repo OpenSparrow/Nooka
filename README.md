@@ -111,6 +111,20 @@ The extension is pre-built in the `dist/` directory.
 
 ---
 
+## 📱 Mobile App
+
+Nooka can also be installed as a mobile web app from an HTTPS-hosted deployment. Open
+`mobile.html` on your phone and use the browser's **Add to Home Screen** or **Install app**
+option. The app reuses the extension's bookmark manager, rules, import/export, and GitHub Gist
+sync; it does not require a separate account or server.
+
+On first launch, connect with the **same GitHub Personal Access Token** used by the extension to
+load the existing private `Nooka-Bookmarks` Gist. Browser extensions and mobile websites have
+separate credential storage, so the token must be entered once on each device. The mobile app
+caches its app shell for offline launches and never caches GitHub API responses.
+
+---
+
 ## 🛠️ Development & Building from Source
 
 ```bash
