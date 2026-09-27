@@ -273,6 +273,17 @@ body {
   min-height: 100vh;
 }
 
+.mobile-app,
+.mobile-app #root {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.mobile-app {
+  padding-bottom: env(safe-area-inset-bottom);
+  overscroll-behavior-y: contain;
+}
+
 /* Glassmorphism Surfaces */
 .glass-panel {
   background: var(--glass-bg);
@@ -385,4 +396,3 @@ body {
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: var(--accent-color);
 }
-
