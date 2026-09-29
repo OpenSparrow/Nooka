@@ -17,7 +17,6 @@ export default defineConfig({
       input: {
         popup: resolve(__dirname, 'popup.html'),
         manager: resolve(__dirname, 'manager.html'),
-        mobile: resolve(__dirname, 'mobile.html'),
         background: resolve(__dirname, 'src/background/background.ts'),
       },
       output: {
