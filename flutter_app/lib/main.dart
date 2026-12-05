@@ -24,49 +24,58 @@ class NookaApp extends StatelessWidget {
   const NookaApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: _blue,
-      brightness: Brightness.light,
-      surface: Colors.white,
-    );
+    Widget build(BuildContext context) {
+      final brightness =
+          _themeMode == ThemeMode.dark
+              ? Brightness.dark
+              : _themeMode == ThemeMode.light
+              ? Brightness.light
+              : WidgetsBinding.instance.platformBrightness.defaultBrightness;
+      final colorScheme = ColorScheme.fromSeed(
+        seedColor: _blue,
+        brightness: brightness,
+        surface: brightness == Brightness.dark
+            ? const Color(0xFF111827)
+            : const Color(0xFFF9FBFD),
+      );
     return MaterialApp(
-      title: 'Nooka',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: colorScheme,
-        scaffoldBackgroundColor: _canvas,
-        fontFamily: 'Roboto',
-        appBarTheme: const AppBarTheme(
-          backgroundColor: _canvas,
-          foregroundColor: _ink,
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 15,
+          title: 'Nooka',
+          debugShowCheckedModeBanner: false,
+          themeMode: _themeMode,
+          theme: ThemeData(
+            useMaterial3: true,
+            colorScheme: colorScheme,
+            scaffoldBackgroundColor: colorScheme.surface,
+            fontFamily: 'Roboto',
+            appBarTheme: const AppBarTheme(
+              backgroundColor: _canvas,
+              foregroundColor: _ink,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+            ),
+            inputDecorationTheme: InputDecorationTheme(
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 15,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(color: Color(0xFFE6EBF2)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(color: Color(0xFFE6EBF2)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(color: _blue, width: 1.5),
+              ),
+            ),
           ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFFE6EBF2)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFFE6EBF2)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: _blue, width: 1.5),
-          ),
-        ),
-      ),
-      home: const NookaHome(),
-    );
+          home: const NookaHome(),
+        );
   }
 }
 
@@ -98,6 +107,7 @@ class _NookaHomeState extends State<NookaHome> {
   bool _syncing = false;
   bool _syncAgain = false;
   int _revision = 0;
+  ThemeMode _themeMode = ThemeMode.system; // ADD: track theme mode preference
 
   @override
   void initState() {
@@ -508,19 +518,36 @@ class _NookaHomeState extends State<NookaHome> {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'Sync with GitHub',
-            onPressed: _syncing ? null : _sync,
-            icon: _syncing
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.sync_rounded),
-          ),
-          const SizedBox(width: 6),
-        ],
+                  IconButton(
+                    tooltip: 'Sync with GitHub',
+                    onPressed: _syncing ? null : _sync,
+                    icon: _syncing
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.sync_rounded),
+                  ),
+                  IconButton(
+                    tooltip: 'Toggle theme',
+                    onPressed: () {
+                      setState(() {
+                        _themeMode = _themeMode == ThemeMode.dark
+                            ? ThemeMode.light
+                            : _themeMode == ThemeMode.light
+                            ? ThemeMode.system
+                            : ThemeMode.dark;
+                      });
+                    },
+                    icon: _themeMode == ThemeMode.dark
+                        ? const Icon(Icons.wb_sunny_rounded)
+                        : _themeMode == ThemeMode.light
+                        ? const Icon(Icons.nightlight_rounded)
+                        : const Icon(Icons.auto_graph_rounded),
+                  ),
+                  const SizedBox(width: 6),
+                ],
       ),
       body: SafeArea(
         top: false,
