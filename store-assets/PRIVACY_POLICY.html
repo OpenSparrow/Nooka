@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy — Nooka Bookmark Manager</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-bg: rgba(30, 41, 59, 0.7);
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.2);
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f8fafc;
+        --card-bg: rgba(255, 255, 255, 0.85);
+        --border: rgba(0, 0, 0, 0.08);
+        --text: #0f172a;
+        --text-muted: #64748b;
+        --accent: #0284c7;
+        --accent-glow: rgba(2, 132, 199, 0.15);
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      margin: 0;
+      padding: 40px 20px;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      max-width: 820px;
+      width: 100%;
+      background: var(--card-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 40px;
+      box-shadow: 0 20px 40px -15px rgba(0,0,0,0.3);
+    }
+    h1 {
+      font-size: 28px;
+      margin-top: 0;
+      color: var(--accent);
+      letter-spacing: -0.5px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--accent-glow);
+      color: var(--accent);
+      margin-bottom: 20px;
+    }
+    h2 {
+      font-size: 20px;
+      margin-top: 32px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    p, li {
+      color: var(--text-muted);
+      font-size: 15px;
+    }
+    strong {
+      color: var(--text);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 20px 0;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      text-align: left;
+    }
+    th {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+    }
+    code {
+      background: rgba(125, 125, 125, 0.15);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    footer {
+      margin-top: 40px;
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: center;
+      border-top: 1px solid var(--border);
+      padding-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="badge">Privacy First · Zero Telemetry · Offline Vault</div>
+    <h1>Privacy Policy for Nooka — Bookmark Manager</h1>
+    <p><strong>Effective Date:</strong> September 29, 2026 | <strong>Last Updated:</strong> September 29, 2026</p>
+
+    <h2>1. Overview of Data Architecture</h2>
+    <p>
+      Nooka is an open-source, privacy-first bookmark manager inspired by Raindrop.io, designed to store and synchronize your bookmarks exclusively with your own private GitHub Gists and local browser cache.
+    </p>
+    <ul>
+      <li><strong>Your data belongs strictly to you:</strong> We do not operate proprietary tracking servers.</li>
+      <li><strong>No intermediary servers:</strong> All bookmark indexing, automated organization rules, and search run entirely in your local browser runtime.</li>
+      <li><strong>Direct GitHub Gist Sync:</strong> When cloud backup is enabled, Nooka connects directly to <code>https://api.github.com</code> using your personal access token. No third-party API intercepts your traffic.</li>
+    </ul>
+
+    <h2>2. Information We Process</h2>
+    <p>
+      <strong>Bookmarks & Metadata:</strong> Web links, titles, descriptions, favicons, tags, folder categories, and rules are stored in <code>chrome.storage.local</code> and IndexedDB.
+    </p>
+    <p>
+      <strong>GitHub Personal Access Token:</strong> Kept in your browser's private local storage solely to synchronize your <code>Nooka-Bookmarks</code> secret Gist. It is never transmitted anywhere else.
+    </p>
+    <p>
+      <strong>Analytics:</strong> Nooka collects <strong>zero analytics, zero logs, and zero tracking metrics</strong>.
+    </p>
+
+    <h2>3. Browser Permissions Justification</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Permission</th>
+          <th>Technical Justification</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>storage</code></td>
+          <td>Local caching of bookmarks, folders, and preferences for instant offline access.</td>
+        </tr>
+        <tr>
+          <td><code>activeTab</code></td>
+          <td>Extracts current webpage URL and title when you open the popup to save a link.</td>
+        </tr>
+        <tr>
+          <td><code>tabs</code></td>
+          <td>Accesses active tab metadata for bookmark saving and opens the dashboard tab.</td>
+        </tr>
+        <tr>
+          <td><code>contextMenus</code></td>
+          <td>Allows saving links directly via right-click on hyperlinks or webpages.</td>
+        </tr>
+        <tr>
+          <td><code>*://api.github.com/*</code></td>
+          <td>Direct encrypted HTTPS connection to upload/download your private Gist.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>4. Data Portability and Deletion</h2>
+    <p>
+      You can export your bookmarks to JSON or standard Netscape HTML at any time from <strong>Settings &gt; Import / Export</strong>, or purge all local data instantly with <strong>Clear Vault</strong>.
+    </p>
+
+    <footer>
+      Nooka — Bookmark Manager · Open Source & Privacy-Respecting
+    </footer>
+  </div>
+</body>
+</html>
