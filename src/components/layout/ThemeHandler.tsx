@@ -12,6 +12,14 @@ const ALL_PALETTES = [
   'nord',
   'solarized',
   'cyberpunk',
+  'emerald',
+  'sunset',
+  'synthwave',
+  'catppuccin',
+  'tokyonight',
+  'rosepine',
+  'coffee',
+  'midnight',
 ];
 
 export function ThemeHandler() {

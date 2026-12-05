@@ -1,6 +1,6 @@
 {
   "name": "nooka-extension",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Raindrop.io-inspired bookmark manager extension synced with private GitHub Gists",
   "scripts": {

@@ -49,6 +49,8 @@ export function Sidebar() {
     openModal,
     deleteCollection,
     deleteTag,
+    moveBookmarksToCollection,
+    clearSelection,
     syncStatus,
     syncWithGist,
     isMobileSidebarOpen,
@@ -58,6 +60,24 @@ export function Sidebar() {
 
   const [collapsedCols, setCollapsedCols] = useState<Record<string, boolean>>({});
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
+  const [dragOverTarget, setDragOverTarget] = useState<string | null>(null);
+
+  const handleDropOnTarget = async (e: React.DragEvent, targetCollectionId: string | null) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOverTarget(null);
+    const raw = e.dataTransfer.getData('application/x-nooka-bookmark-ids');
+    if (!raw) return;
+    try {
+      const ids = JSON.parse(raw) as string[];
+      if (Array.isArray(ids) && ids.length > 0) {
+        await moveBookmarksToCollection(ids, targetCollectionId);
+        clearSelection();
+      }
+    } catch {
+      // Ignore malformed drag payload
+    }
+  };
 
   const toggleCollapse = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -100,6 +120,7 @@ export function Sidebar() {
     const hasChildren = children.length > 0;
     const isCollapsed = Boolean(collapsedCols[col.id]);
     const isSelected = activeFilter.type === 'collection' && activeFilter.id === col.id;
+    const isDropActive = dragOverTarget === col.id;
     const count = countForCollection(col.id);
     const IconComponent = (col.icon && ICON_MAP[col.icon]) || Folder;
 
@@ -107,8 +128,21 @@ export function Sidebar() {
       <div key={col.id} className="select-none">
         <div
           onClick={() => setActiveFilter({ type: 'collection', id: col.id })}
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes('application/x-nooka-bookmark-ids')) {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (dragOverTarget !== col.id) setDragOverTarget(col.id);
+            }
+          }}
+          onDragLeave={() => {
+            if (dragOverTarget === col.id) setDragOverTarget(null);
+          }}
+          onDrop={(e) => handleDropOnTarget(e, col.id)}
           className={`group relative flex items-center justify-between px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer transition-all duration-200 ${
-            isSelected
+            isDropActive
+              ? 'bg-sky-500/25 text-sky-700 dark:text-sky-200 ring-2 ring-sky-500/70'
+              : isSelected
               ? 'bg-sky-500/15 dark:bg-sky-400/15 text-sky-700 dark:text-sky-300 font-semibold border border-sky-500/30 shadow-xs'
               : 'text-slate-600 dark:text-slate-400 hover:bg-white/40 dark:hover:bg-slate-800/40 hover:text-slate-900 dark:hover:text-slate-100 border border-transparent'
           }`}
@@ -211,7 +245,7 @@ export function Sidebar() {
       )}
 
       <aside
-        className={`fixed md:sticky top-0 left-0 z-40 h-screen w-64 md:w-64 glass-panel border-r border-white/50 dark:border-white/10 flex flex-col transition-transform duration-200 ease-in-out md:translate-x-0 ${
+        className={`fixed md:static inset-y-0 left-0 z-40 h-full w-64 md:w-64 glass-panel border-r border-white/50 dark:border-white/10 flex flex-col shrink-0 transition-transform duration-200 ease-in-out md:translate-x-0 ${
           isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -275,8 +309,21 @@ export function Sidebar() {
 
             <button
               onClick={() => setActiveFilter({ type: 'unsorted' })}
+              onDragOver={(e) => {
+                if (e.dataTransfer.types.includes('application/x-nooka-bookmark-ids')) {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOverTarget !== 'unsorted') setDragOverTarget('unsorted');
+                }
+              }}
+              onDragLeave={() => {
+                if (dragOverTarget === 'unsorted') setDragOverTarget(null);
+              }}
+              onDrop={(e) => handleDropOnTarget(e, null)}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all ${
-                activeFilter.type === 'unsorted'
+                dragOverTarget === 'unsorted'
+                  ? 'bg-sky-500/25 text-sky-700 dark:text-sky-200 ring-2 ring-sky-500/70'
+                  : activeFilter.type === 'unsorted'
                   ? 'bg-sky-500/15 dark:bg-sky-400/15 text-sky-700 dark:text-sky-300 font-semibold border border-sky-500/30 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:bg-white/40 dark:hover:bg-slate-800/40 border border-transparent'
               }`}

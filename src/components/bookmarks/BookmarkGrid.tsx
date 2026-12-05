@@ -1,9 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useBookmarkStore } from '@/store/useBookmarkStore';
 import { BookmarkCard } from './BookmarkCard';
 import { BookmarkRow } from './BookmarkRow';
 import { BulkActionBar } from './BulkActionBar';
+import { matchesBookmarkSearch } from '@/lib/utils';
 import { Plus, BookmarkX, Trash2 } from 'lucide-react';
+
+const PAGE_SIZE = 60;
 
 export function BookmarkGrid() {
   const {
@@ -16,6 +19,12 @@ export function BookmarkGrid() {
     openModal,
     emptyTrash,
   } = useBookmarkStore();
+
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleLimit(PAGE_SIZE);
+  }, [activeFilter, searchQuery, settings.sortBy]);
 
   const collectionMap = useMemo(() => {
     return new Map(collections.map((c) => [c.id, c]));
@@ -50,16 +59,8 @@ export function BookmarkGrid() {
         if (!bm.tags.some((t) => t.toLowerCase() === activeFilter.name.toLowerCase())) return false;
       }
 
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase().trim();
-        const matchesTitle = bm.title?.toLowerCase().includes(query);
-        const matchesUrl = bm.url?.toLowerCase().includes(query);
-        const matchesDesc = bm.description?.toLowerCase().includes(query);
-        const matchesTags = bm.tags?.some((t) => t.toLowerCase().includes(query));
-
-        if (!matchesTitle && !matchesUrl && !matchesDesc && !matchesTags) {
-          return false;
-        }
+      if (searchQuery.trim() && !matchesBookmarkSearch(bm, searchQuery)) {
+        return false;
       }
 
       return true;
@@ -85,6 +86,10 @@ export function BookmarkGrid() {
 
     return list;
   }, [filteredBookmarks, settings.sortBy]);
+
+  const displayedBookmarks = useMemo(() => {
+    return sortedBookmarks.slice(0, visibleLimit);
+  }, [sortedBookmarks, visibleLimit]);
 
   const isTrashView = activeFilter.type === 'trash';
 
@@ -145,7 +150,7 @@ export function BookmarkGrid() {
       {/* Grid or List Layout */}
       {viewMode === 'grid' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {sortedBookmarks.map((bm) => (
+          {displayedBookmarks.map((bm) => (
             <BookmarkCard
               key={bm.id}
               bookmark={bm}
@@ -155,13 +160,25 @@ export function BookmarkGrid() {
         </div>
       ) : (
         <div className="space-y-2.5">
-          {sortedBookmarks.map((bm) => (
+          {displayedBookmarks.map((bm) => (
             <BookmarkRow
               key={bm.id}
               bookmark={bm}
               collection={bm.collectionId ? collectionMap.get(bm.collectionId) : undefined}
             />
           ))}
+        </div>
+      )}
+
+      {/* Pagination Load More */}
+      {sortedBookmarks.length > visibleLimit && (
+        <div className="flex justify-center pt-2 pb-6">
+          <button
+            onClick={() => setVisibleLimit((prev) => prev + PAGE_SIZE)}
+            className="glass-pill px-5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
+          >
+            Load more ({sortedBookmarks.length - visibleLimit} remaining)
+          </button>
         </div>
       )}
 

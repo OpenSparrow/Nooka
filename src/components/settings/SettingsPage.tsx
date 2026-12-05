@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useBookmarkStore } from '@/store/useBookmarkStore';
 import { ThemePalette } from '@/types';
 import {
@@ -39,23 +39,18 @@ import {
   Shield,
   Zap,
   Menu,
+  Keyboard,
+  RotateCcw,
 } from 'lucide-react';
 import { parseNetscapeBookmarks, exportToNetscapeHTML } from '@/lib/htmlBookmarks';
 import { importRaindropExport } from '@/lib/raindropImporter';
 import { formatDate } from '@/lib/utils';
+import { normalizeHotkeyFromEvent, formatHotkeyDisplay, getHotkeyKeyBadges } from '@/lib/hotkey';
 import { ClearVaultView } from './ClearVaultView';
 import { RulesManagerView } from '@/components/rules/RulesManagerView';
+import { THEMES } from '@/lib/themes';
+import { PaletteCarousel } from './PaletteCarousel';
 
-const THEMES: { id: ThemePalette; name: string; desc: string; colors: string[] }[] = [
-  { id: 'default', name: 'Ocean Glass', desc: 'Modern translucent cyan & blue', colors: ['#0ea5e9', '#2563eb', '#f1f5f9'] },
-  { id: 'monokai', name: 'Monokai', desc: 'Vivid magenta & electric lime', colors: ['#f92672', '#a6e22e', '#272822'] },
-  { id: 'obsidian', name: 'Obsidian', desc: 'Deep amethyst & violet nebula', colors: ['#7c3aed', '#a855f7', '#18181b'] },
-  { id: 'nightowl', name: 'Night Owl', desc: 'Nocturnal turquoise & indigo glow', colors: ['#7fdbca', '#82aaff', '#011627'] },
-  { id: 'dracula', name: 'Dracula', desc: 'Vampiric orchid & neon cyan', colors: ['#ff79c6', '#8be9fd', '#282a36'] },
-  { id: 'nord', name: 'Nord', desc: 'Clean arctic frost & glacier teal', colors: ['#88c0d0', '#81a1c1', '#2e3440'] },
-  { id: 'solarized', name: 'Solarized', desc: 'Classic cyan & warm amber', colors: ['#2aa198', '#b58900', '#002b36'] },
-  { id: 'cyberpunk', name: 'Cyberpunk', desc: 'Electric yellow & laser crimson', colors: ['#fcee0a', '#ff003c', '#050505'] },
-];
 
 type SettingsSection = 'general' | 'appearance' | 'import_export' | 'account' | 'about';
 
@@ -98,6 +93,8 @@ export function SettingsPage() {
   const [isRelinking, setIsRelinking] = useState(false);
 
   const [showClearVaultInline, setShowClearVaultInline] = useState(false);
+  const [isRecordingHotkey, setIsRecordingHotkey] = useState(false);
+  const [recordedPreview, setRecordedPreview] = useState<string | null>(null);
 
   const jsonFileInputRef = useRef<HTMLInputElement>(null);
   const htmlFileInputRef = useRef<HTMLInputElement>(null);
@@ -106,6 +103,44 @@ export function SettingsPage() {
   const updateSetting = <K extends keyof typeof settings>(key: K, value: (typeof settings)[K]) => {
     updateSettings({ [key]: value });
   };
+
+  useEffect(() => {
+    if (!isRecordingHotkey) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (e.key === 'Escape') {
+        setIsRecordingHotkey(false);
+        setRecordedPreview(null);
+        return;
+      }
+
+      // If only modifier keys are pressed, update the live preview
+      if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) {
+        const modifiers: string[] = [];
+        if (e.ctrlKey) modifiers.push('Ctrl');
+        if (e.altKey) modifiers.push('Alt');
+        if (e.shiftKey) modifiers.push('Shift');
+        if (e.metaKey) modifiers.push('Cmd');
+        setRecordedPreview(modifiers.join(' + ') + ' + ...');
+        return;
+      }
+
+      const combo = normalizeHotkeyFromEvent(e);
+      if (combo) {
+        updateSetting('searchHotkey', combo);
+        setIsRecordingHotkey(false);
+        setRecordedPreview(null);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, { capture: true });
+    };
+  }, [isRecordingHotkey]);
 
   const handleExportJSON = () => {
     const data = exportData();
@@ -226,7 +261,7 @@ export function SettingsPage() {
   ];
 
   return (
-    <div className="w-full h-full flex flex-col min-h-screen md:min-h-0 md:flex-row bg-slate-50/50 dark:bg-slate-950/50 text-slate-900 dark:text-slate-100 overflow-hidden">
+    <div className="w-full h-full flex flex-col min-h-0 md:flex-row bg-slate-50/50 dark:bg-slate-950/50 text-slate-900 dark:text-slate-100 overflow-hidden">
       {/* Settings Left Sidebar (240px on desktop, top horizontal tabs on mobile) */}
       <aside className="w-full md:w-60 md:min-w-[240px] md:max-w-[240px] border-b md:border-b-0 md:border-r border-slate-200/80 dark:border-white/10 flex md:flex-col bg-white/60 dark:bg-slate-900/60 backdrop-blur-md p-3 sm:p-4 gap-1 md:gap-1.5 shrink-0 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto z-20">
         {/* Header with Back Button */}
@@ -380,6 +415,84 @@ export function SettingsPage() {
                   </div>
                 </div>
 
+                {/* Row: Search Hotkey */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200/70 dark:border-white/10">
+                  <div className="space-y-0.5 max-w-md">
+                    <label className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                      <Keyboard size={16} className="text-sky-500" />
+                      <span>Search Shortcut / Hotkey</span>
+                    </label>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Configure your shortcut to instantly open search for bookmarks, categories, and tags from anywhere.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col sm:items-end gap-2.5">
+                    <div className="flex items-center gap-2">
+                      {isRecordingHotkey ? (
+                        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-sky-500/15 border-2 border-sky-500 text-sky-600 dark:text-sky-400 text-xs font-semibold animate-pulse shadow-sm shadow-sky-500/20">
+                          <span>{recordedPreview || 'Press keys now...'}</span>
+                          <span className="text-[10px] text-slate-400 font-normal">(Esc to cancel)</span>
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-1.5">
+                          <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/80 dark:border-white/10 shadow-xs">
+                            {getHotkeyKeyBadges(settings.searchHotkey || 'ctrl+k').map((badge, idx) => (
+                              <React.Fragment key={idx}>
+                                {idx > 0 && <span className="text-[10px] text-slate-400 font-medium">+</span>}
+                                <kbd className="px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 shadow-2xs border border-slate-200 dark:border-white/10">
+                                  {badge}
+                                </kbd>
+                              </React.Fragment>
+                            ))}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsRecordingHotkey(true);
+                              setRecordedPreview(null);
+                            }}
+                            className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-white/10 hover:border-sky-500/50 hover:bg-sky-500/5 text-slate-700 dark:text-slate-200 transition-all cursor-pointer shadow-xs"
+                          >
+                            Change Hotkey
+                          </button>
+
+                          {(settings.searchHotkey && settings.searchHotkey !== 'ctrl+k') && (
+                            <button
+                              type="button"
+                              onClick={() => updateSetting('searchHotkey', 'ctrl+k')}
+                              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                              title="Reset to default (Ctrl+K)"
+                            >
+                              <RotateCcw size={14} />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Presets quick list */}
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                      <span>Presets:</span>
+                      {['ctrl+k', 'alt+s', '/'].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => updateSetting('searchHotkey', preset)}
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-medium transition-colors cursor-pointer ${
+                            (settings.searchHotkey || 'ctrl+k') === preset
+                              ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400 font-semibold'
+                              : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          {formatHotkeyDisplay(preset)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
                 {/* Row: Auto-sync */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-6 border-b border-slate-200/70 dark:border-white/10">
                   <div className="space-y-0.5 max-w-md">
@@ -515,14 +628,14 @@ export function SettingsPage() {
               </div>
 
               {/* Theme Palette Gallery */}
-              <div className="glass-card rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="glass-card rounded-2xl p-5 sm:p-6 space-y-5">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
                       Designer Accent Palettes
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      Select handcrafted themes tailored with custom gradients and ambient glow.
+                      Scroll rightward to explore and select from {THEMES.length} handcrafted color themes.
                     </p>
                   </div>
                   <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
@@ -530,42 +643,10 @@ export function SettingsPage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
-                  {THEMES.map((th) => {
-                    const isSelected = (settings.palette || 'default') === th.id;
-                    return (
-                      <button
-                        key={th.id}
-                        type="button"
-                        onClick={() => updateSetting('palette', th.id)}
-                        className={`p-3.5 rounded-2xl border text-left flex flex-col justify-between gap-3 transition-all relative overflow-hidden cursor-pointer ${
-                          isSelected
-                            ? 'border-sky-500 bg-sky-500/15 shadow-md shadow-sky-500/10 ring-1 ring-sky-500/50'
-                            : 'glass-card hover:border-slate-300 dark:hover:border-white/20 hover:scale-[1.01]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1 w-full">
-                          <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                            {th.name}
-                          </span>
-                          {isSelected && <Check size={14} className="text-sky-500 flex-shrink-0" />}
-                        </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
-                          {th.desc}
-                        </p>
-                        <div className="flex items-center gap-1.5 pt-1">
-                          {th.colors.map((c, i) => (
-                            <span
-                              key={i}
-                              className="w-4 h-4 rounded-full shadow-xs border border-white/50 dark:border-white/20"
-                              style={{ backgroundColor: c }}
-                            />
-                          ))}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                <PaletteCarousel
+                  selectedPalette={settings.palette || 'default'}
+                  onSelectPalette={(palette) => updateSetting('palette', palette)}
+                />
               </div>
             </div>
           )}

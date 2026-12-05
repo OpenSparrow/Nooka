@@ -38,7 +38,15 @@ export type ThemePalette =
   | 'dracula'
   | 'nord'
   | 'solarized'
-  | 'cyberpunk';
+  | 'cyberpunk'
+  | 'emerald'
+  | 'sunset'
+  | 'synthwave'
+  | 'catppuccin'
+  | 'tokyonight'
+  | 'rosepine'
+  | 'coffee'
+  | 'midnight';
 
 export interface UserSettings {
   theme: 'light' | 'dark' | 'system';
@@ -46,6 +54,7 @@ export interface UserSettings {
   defaultView: 'grid' | 'list';
   autoSync: boolean;
   sortBy: 'created_desc' | 'created_asc' | 'title_asc' | 'title_desc';
+  searchHotkey?: string;
 }
 
 export type RuleField = 'url' | 'title' | 'domain' | 'tags' | 'description';

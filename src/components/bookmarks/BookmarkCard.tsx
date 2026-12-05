@@ -45,8 +45,16 @@ export function BookmarkCard({ bookmark, collection }: BookmarkCardProps) {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleDragStart = (e: React.DragEvent) => {
+    const ids = isSelected && selectedBookmarkIds.length > 0 ? selectedBookmarkIds : [bookmark.id];
+    e.dataTransfer.setData('application/x-nooka-bookmark-ids', JSON.stringify(ids));
+    e.dataTransfer.effectAllowed = 'move';
+  };
+
   return (
     <div
+      draggable
+      onDragStart={handleDragStart}
       className={`group relative glass-card glass-card-hover rounded-2xl p-4 flex flex-col justify-between transition-all ${
         isSelected ? 'ring-2 ring-sky-500/70 shadow-lg shadow-sky-500/10' : ''
       }`}

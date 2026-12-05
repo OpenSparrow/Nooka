@@ -10,6 +10,7 @@ const STORAGE_KEYS = {
   SETTINGS: 'nooka_settings',
   REMOTE_ETAG: 'nooka_remote_etag',
   SYNC_HISTORY: 'nooka_sync_history',
+  HAS_UNSYNCED: 'nooka_has_unsynced',
 };
 
 // Cross-browser chrome/browser storage check

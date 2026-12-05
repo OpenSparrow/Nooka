@@ -1,15 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { useBookmarkStore } from '@/store/useBookmarkStore';
 import { X, Sparkles, Loader2, Star, Tag, Folder, Globe } from 'lucide-react';
-import { getFaviconFallback } from '@/lib/utils';
+import { getFaviconFallback, normalizeUrl } from '@/lib/utils';
 
 export function BookmarkModal() {
   const {
     activeModal,
     editingBookmark,
     closeModal,
+    openModal,
     addBookmark,
     updateBookmark,
+    bookmarks,
     collections,
     tags: availableTags,
     activeFilter,
@@ -62,10 +64,43 @@ export function BookmarkModal() {
     setIsFetchingMetadata(true);
     try {
       const parsed = new URL(validUrl);
+      setFavicon(getFaviconFallback(validUrl));
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3000);
+      try {
+        const res = await fetch(validUrl, { signal: controller.signal });
+        if (res.ok) {
+          const html = await res.text();
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          const fetchedTitle =
+            doc.querySelector('meta[property="og:title"]')?.getAttribute('content') ||
+            doc.querySelector('title')?.textContent ||
+            '';
+          const fetchedDesc =
+            doc.querySelector('meta[property="og:description"]')?.getAttribute('content') ||
+            doc.querySelector('meta[name="description"]')?.getAttribute('content') ||
+            '';
+
+          if (fetchedTitle.trim() && (!title || title === url)) {
+            setTitle(fetchedTitle.trim());
+          } else if (!title || title === url) {
+            setTitle(parsed.hostname);
+          }
+          if (fetchedDesc.trim() && !description) {
+            setDescription(fetchedDesc.trim());
+          }
+          return;
+        }
+      } catch {
+        // CORS or network timeout: fallback to hostname
+      } finally {
+        clearTimeout(timer);
+      }
+
       if (!title || title === url) {
         setTitle(parsed.hostname);
       }
-      setFavicon(getFaviconFallback(validUrl));
     } catch {
       // Ignore
     } finally {
@@ -119,6 +154,15 @@ export function BookmarkModal() {
         isFavorite,
       });
     } else {
+      const normalizedTarget = normalizeUrl(finalUrl);
+      const duplicate = bookmarks.find(
+        (b) => !b.isTrash && normalizeUrl(b.url) === normalizedTarget
+      );
+      if (duplicate) {
+        setError(`This URL is already saved as "${duplicate.title}".`);
+        return;
+      }
+
       await addBookmark({
         url: finalUrl,
         title: title.trim() || finalUrl,

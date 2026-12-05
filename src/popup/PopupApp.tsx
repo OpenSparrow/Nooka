@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useBookmarkStore } from '@/store/useBookmarkStore';
 import { Bookmark as BookmarkType, BookmarkRule } from '@/types';
-import { getFaviconFallback, formatUrl } from '@/lib/utils';
+import { getFaviconFallback, formatUrl, matchesBookmarkSearch, normalizeUrl } from '@/lib/utils';
 import { applyRules, extractDomain } from '@/lib/rulesEngine';
 import { ThemeHandler } from '@/components/layout/ThemeHandler';
 import { ConflictResolutionModal } from '@/components/sync/ConflictResolutionModal';
@@ -24,6 +24,7 @@ import {
   Clock,
   Trash2,
   X,
+  Layers,
 } from 'lucide-react';
 
 export function PopupApp() {
@@ -36,6 +37,7 @@ export function PopupApp() {
     tags: availableTags,
     rules,
     addBookmark,
+    addCollection,
     updateBookmark,
     deleteBookmark,
     syncStatus,
@@ -58,6 +60,8 @@ export function PopupApp() {
   // UI accordion & toast state
   const [isCustomizing, setIsCustomizing] = useState(false);
   const [showSavedToast, setShowSavedToast] = useState(false);
+  const [sessionToast, setSessionToast] = useState<string | null>(null);
+  const [isSavingSession, setIsSavingSession] = useState(false);
 
   // Command palette search state
   const [searchQuery, setSearchQuery] = useState('');
@@ -100,8 +104,9 @@ export function PopupApp() {
   // Synchronize active tab status with vault & rules
   useEffect(() => {
     if (currentTab && bookmarks.length > 0) {
+      const targetNorm = normalizeUrl(currentTab.url);
       const match = bookmarks.find(
-        (b) => !b.isTrash && b.url.toLowerCase() === currentTab.url.toLowerCase()
+        (b) => !b.isTrash && normalizeUrl(b.url) === targetNorm
       );
       if (match) {
         setExistingBookmark(match);
@@ -186,6 +191,67 @@ export function PopupApp() {
     }
   };
 
+  const handleSaveAllTabs = async () => {
+    if (isSavingSession) return;
+    if (typeof chrome === 'undefined' || !chrome.tabs || !chrome.tabs.query) return;
+
+    setIsSavingSession(true);
+    try {
+      const tabs = await new Promise<chrome.tabs.Tab[]>((resolve) => {
+        chrome.tabs.query({ currentWindow: true }, resolve);
+      });
+      const validTabs = tabs.filter(
+        (t) => t.url && (t.url.startsWith('http://') || t.url.startsWith('https://'))
+      );
+      if (validTabs.length === 0) {
+        setSessionToast('No web tabs to save');
+        setTimeout(() => setSessionToast(null), 2400);
+        return;
+      }
+
+      const existingNorms = new Set(
+        bookmarks.filter((b) => !b.isTrash).map((b) => normalizeUrl(b.url))
+      );
+      const uniqueTabs = validTabs.filter((t) => {
+        const norm = normalizeUrl(t.url!);
+        if (existingNorms.has(norm)) return false;
+        existingNorms.add(norm);
+        return true;
+      });
+
+      if (uniqueTabs.length === 0) {
+        setSessionToast('All open tabs are already saved');
+        setTimeout(() => setSessionToast(null), 2400);
+        return;
+      }
+
+      const label = new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date());
+      const sessionCol = await addCollection(`Session · ${label}`, null, 'Globe', '#0ea5e9');
+
+      for (const tab of uniqueTabs) {
+        await addBookmark({
+          url: tab.url!,
+          title: tab.title?.trim() || tab.url!,
+          description: '',
+          favicon: tab.favIconUrl || getFaviconFallback(tab.url!),
+          collectionId: sessionCol.id,
+          tags: ['session'],
+          isFavorite: false,
+        });
+      }
+
+      setSessionToast(`Saved ${uniqueTabs.length} tab${uniqueTabs.length === 1 ? '' : 's'}`);
+      setTimeout(() => setSessionToast(null), 2800);
+    } finally {
+      setIsSavingSession(false);
+    }
+  };
+
   const handleAddTag = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();
@@ -214,17 +280,10 @@ export function PopupApp() {
 
   // Instant Omnibar search results
   const searchResults = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = searchQuery.trim();
     if (!q) return [];
     return bookmarks
-      .filter((b) => {
-        if (b.isTrash) return false;
-        return (
-          b.title.toLowerCase().includes(q) ||
-          b.url.toLowerCase().includes(q) ||
-          b.tags.some((t) => t.toLowerCase().includes(q))
-        );
-      })
+      .filter((b) => !b.isTrash && matchesBookmarkSearch(b, q))
       .slice(0, 8);
   }, [searchQuery, bookmarks]);
 
@@ -634,7 +693,28 @@ export function PopupApp() {
                   <Clock size={11} />
                   <span>Recent Saves</span>
                 </div>
-                <span>{recentBookmarks.length} items</span>
+                <div className="flex items-center gap-2">
+                  {sessionToast ? (
+                    <span className="text-[10px] font-semibold text-emerald-500 normal-case">
+                      {sessionToast}
+                    </span>
+                  ) : (
+                    typeof chrome !== 'undefined' &&
+                    chrome.tabs && (
+                      <button
+                        type="button"
+                        onClick={handleSaveAllTabs}
+                        disabled={isSavingSession}
+                        title="Save all open tabs in this window into a new session collection"
+                        className="inline-flex items-center gap-1 text-[10px] font-semibold text-sky-600 dark:text-sky-400 hover:underline normal-case cursor-pointer disabled:opacity-50"
+                      >
+                        <Layers size={11} />
+                        <span>{isSavingSession ? 'Saving...' : 'Save All Tabs'}</span>
+                      </button>
+                    )
+                  )}
+                  <span>{recentBookmarks.length} items</span>
+                </div>
               </div>
 
               <div className="flex-1 overflow-y-auto custom-scrollbar space-y-1.5 pr-1">

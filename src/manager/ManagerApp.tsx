@@ -7,9 +7,11 @@ import { BookmarkModal } from '@/components/bookmarks/BookmarkModal';
 import { CollectionModal } from '@/components/collections/CollectionModal';
 import { SettingsPage } from '@/components/settings/SettingsPage';
 import { ConflictResolutionModal } from '@/components/sync/ConflictResolutionModal';
+import { SearchModal } from '@/components/search/SearchModal';
 import { ThemeHandler } from '@/components/layout/ThemeHandler';
 import { AuroraCanvas } from '@/components/layout/AuroraCanvas';
 import { MobileLogin } from '@/mobile/MobileLogin';
+import { isHotkeyMatch } from '@/lib/hotkey';
 import { Loader2, Bookmark as BookmarkIcon } from 'lucide-react';
 
 interface ManagerAppProps {
@@ -17,11 +19,29 @@ interface ManagerAppProps {
 }
 
 export function ManagerApp({ requireAuthentication = false }: ManagerAppProps) {
-  const { init, isInitialized, isAuthenticated, activeFilter } = useBookmarkStore();
+  const { init, isInitialized, isAuthenticated, activeFilter, settings, setSearchOpen } =
+    useBookmarkStore();
 
   useEffect(() => {
     init();
   }, [init]);
+
+  // Global hotkey listener for opening search modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const hotkey = settings.searchHotkey || 'ctrl+k';
+      if (isHotkeyMatch(e, hotkey)) {
+        e.preventDefault();
+        e.stopPropagation();
+        setSearchOpen(true);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [settings.searchHotkey, setSearchOpen]);
 
   if (!isInitialized) {
     return (
@@ -46,7 +66,7 @@ export function ManagerApp({ requireAuthentication = false }: ManagerAppProps) {
   }
 
   return (
-    <div className="relative flex min-h-screen bg-slate-100/70 dark:bg-slate-950/70 text-slate-900 dark:text-slate-100 overflow-hidden">
+    <div className="relative flex h-screen h-[100dvh] w-full bg-slate-100/70 dark:bg-slate-950/70 text-slate-900 dark:text-slate-100 overflow-hidden">
       {/* Aurora mesh light canvas in background */}
       <AuroraCanvas />
       <ThemeHandler />
@@ -55,13 +75,13 @@ export function ManagerApp({ requireAuthentication = false }: ManagerAppProps) {
       <Sidebar />
 
       {/* Main Content Area */}
-      <main className="relative z-10 flex-1 min-w-0 flex flex-col min-h-screen">
+      <main className="relative z-10 flex-1 min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
         {activeFilter.type === 'settings' ? (
           <SettingsPage />
         ) : (
           <>
             <Navbar />
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
               <BookmarkGrid />
             </div>
           </>
@@ -72,6 +92,7 @@ export function ManagerApp({ requireAuthentication = false }: ManagerAppProps) {
       <BookmarkModal />
       <CollectionModal />
       <ConflictResolutionModal />
+      <SearchModal />
     </div>
   );
 }

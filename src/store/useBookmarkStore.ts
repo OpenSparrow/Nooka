@@ -26,6 +26,7 @@ import {
   setRemoteEtag,
   getSyncHistory,
   appendSyncLog,
+  getStorageItem,
 } from '@/lib/storage';
 import {
   fetchGitHubUser,
@@ -79,6 +80,7 @@ interface BookmarkStore {
   searchQuery: string;
   viewMode: 'grid' | 'list';
   isMobileSidebarOpen: boolean;
+  isSearchOpen: boolean;
 
   // Modals
   activeModal: 'add_bookmark' | 'edit_bookmark' | 'add_collection' | 'edit_collection' | 'settings' | null;
@@ -95,6 +97,7 @@ interface BookmarkStore {
   setActiveFilter: (filter: ViewFilter) => void;
   setViewMode: (mode: 'grid' | 'list') => void;
   setMobileSidebarOpen: (open: boolean) => void;
+  setSearchOpen: (open: boolean) => void;
   openModal: (modal: BookmarkStore['activeModal'], payload?: Bookmark | Collection) => void;
   closeModal: () => void;
 
@@ -130,9 +133,11 @@ interface BookmarkStore {
   selectAllBookmarks: (ids: string[]) => void;
   clearSelection: () => void;
   bulkMoveToCollection: (collectionId: string | null) => Promise<void>;
+  moveBookmarksToCollection: (ids: string[], collectionId: string | null) => Promise<void>;
   bulkAddTags: (tags: string[]) => Promise<void>;
   bulkToggleFavorite: (favorite?: boolean) => Promise<void>;
   bulkDelete: (permanent?: boolean) => Promise<void>;
+  bulkRestore: () => Promise<void>;
 
   // Settings
   updateSettings: (updates: Partial<UserSettings>) => Promise<void>;
@@ -169,6 +174,7 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
     defaultView: 'grid',
     autoSync: true,
     sortBy: 'created_desc',
+    searchHotkey: 'ctrl+k',
   },
 
   syncStatus: 'idle',
@@ -184,6 +190,7 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
   searchQuery: '',
   viewMode: 'grid',
   isMobileSidebarOpen: false,
+  isSearchOpen: false,
 
   activeModal: null,
   editingBookmark: null,
@@ -193,6 +200,7 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
   setActiveFilter: (activeFilter) => set({ activeFilter, isMobileSidebarOpen: false }),
   setViewMode: (viewMode) => set({ viewMode }),
   setMobileSidebarOpen: (isMobileSidebarOpen) => set({ isMobileSidebarOpen }),
+  setSearchOpen: (isSearchOpen) => set({ isSearchOpen }),
 
   openModal: (modal, payload) => {
     if (modal === 'settings') {
@@ -229,12 +237,14 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
     const remoteEtag = await getRemoteEtag();
     const syncLogs = await getSyncHistory();
     const cached = await loadCachedData();
+    const hasUnsynced = (await getStorageItem<boolean>('nooka_has_unsynced')) || false;
 
     if (cached) {
       set({
         deviceId,
         remoteEtag,
         syncLogs,
+        hasUnsyncedChanges: hasUnsynced,
         bookmarks: cached.bookmarks || [],
         collections: cached.collections || [],
         tags: cached.tags || [],
@@ -244,7 +254,7 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
         viewMode: cached.settings?.defaultView || 'grid',
       });
     } else {
-      set({ deviceId, remoteEtag, syncLogs });
+      set({ deviceId, remoteEtag, syncLogs, hasUnsyncedChanges: hasUnsynced });
     }
 
     // 3. Load auth credentials
@@ -740,15 +750,22 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
   clearSelection: () => set({ selectedBookmarkIds: [] }),
 
   bulkMoveToCollection: async (collectionId) => {
-    const { selectedBookmarkIds, bookmarks } = get();
+    const { selectedBookmarkIds } = get();
     if (selectedBookmarkIds.length === 0) return;
-    const selectedSet = new Set(selectedBookmarkIds);
-    const updated = bookmarks.map((bm) =>
-      selectedSet.has(bm.id)
-        ? { ...bm, collectionId, updated_at: new Date().toISOString() }
+    await get().moveBookmarksToCollection(selectedBookmarkIds, collectionId);
+    set({ selectedBookmarkIds: [] });
+  },
+
+  moveBookmarksToCollection: async (ids, collectionId) => {
+    if (ids.length === 0) return;
+    const targetSet = new Set(ids);
+    const nowIso = new Date().toISOString();
+    const updated = get().bookmarks.map((bm) =>
+      targetSet.has(bm.id)
+        ? { ...bm, collectionId, isTrash: false, updated_at: nowIso }
         : bm
     );
-    set({ bookmarks: updated, hasUnsyncedChanges: true, selectedBookmarkIds: [] });
+    set({ bookmarks: updated, hasUnsyncedChanges: true });
     await queuePersistAndSync();
   },
 
@@ -820,6 +837,20 @@ export const useBookmarkStore = create<BookmarkStore>((set, get) => ({
           : bm
       );
     }
+    set({ bookmarks: updated, hasUnsyncedChanges: true, selectedBookmarkIds: [] });
+    await queuePersistAndSync();
+  },
+
+  bulkRestore: async () => {
+    const { selectedBookmarkIds, bookmarks } = get();
+    if (selectedBookmarkIds.length === 0) return;
+    const selectedSet = new Set(selectedBookmarkIds);
+    const nowIso = new Date().toISOString();
+    const updated = bookmarks.map((bm) =>
+      selectedSet.has(bm.id)
+        ? { ...bm, isTrash: false, updated_at: nowIso }
+        : bm
+    );
     set({ bookmarks: updated, hasUnsyncedChanges: true, selectedBookmarkIds: [] });
     await queuePersistAndSync();
   },

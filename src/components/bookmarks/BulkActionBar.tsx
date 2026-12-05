@@ -10,6 +10,7 @@ import {
   Square,
   ChevronDown,
   Plus,
+  RotateCcw,
 } from 'lucide-react';
 
 interface BulkActionBarProps {
@@ -27,6 +28,7 @@ export function BulkActionBar({ totalVisibleCount = 0, visibleIds = [] }: BulkAc
     bulkAddTags,
     bulkToggleFavorite,
     bulkDelete,
+    bulkRestore,
     activeFilter,
   } = useBookmarkStore();
 
@@ -186,6 +188,18 @@ export function BulkActionBar({ totalVisibleCount = 0, visibleIds = [] }: BulkAc
             >
               <Star size={14} className="fill-amber-500/30 text-amber-500" />
               <span className="hidden md:inline">Star</span>
+            </button>
+          )}
+
+          {/* Restore in Trash view */}
+          {isTrashView && (
+            <button
+              onClick={() => bulkRestore()}
+              className="flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-xl glass-pill text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors"
+              title="Restore selected bookmarks"
+            >
+              <RotateCcw size={14} />
+              <span className="hidden md:inline">Restore</span>
             </button>
           )}
 
