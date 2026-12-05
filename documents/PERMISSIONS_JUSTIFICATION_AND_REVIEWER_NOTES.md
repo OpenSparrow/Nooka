@@ -36,6 +36,7 @@ PERMISSION JUSTIFICATIONS:
 - "activeTab": Used to read the active webpage's URL, page title, and favicon when the user clicks the Nooka toolbar icon to save a bookmark.
 - "tabs": Used to query the current active tab in the popup when saving links, extract the page favicon, and open the full-screen Nooka Manager dashboard tab.
 - "contextMenus": Adds a convenient "Save to Nooka" option when a user right-clicks on links or webpages.
+- "omnibox" (keyword "nk"): Enables users to type "nk <query>" in the browser address bar to search and open their locally stored Nooka bookmarks.
 - "*://api.github.com/*": Required solely to communicate directly via HTTPS with the authenticated user's private GitHub Gists (POST / PATCH / GET /gists) for cross-device cloud synchronization.
 
 No user data or browsing telemetry is collected or transmitted to any third-party server.
@@ -53,6 +54,7 @@ Thank you for your time and assistance in reviewing Nooka!
 | `activeTab` | Temporary permission to access the active tab upon clicking the popup action. | Pre-fills title, URL, and metadata in the save card. |
 | `tabs` | Required to query current tab details and open `manager.html` in a dedicated tab. | Seamless transition from quick popup to full manager view. |
 | `contextMenus` | Creates context menu entries on web hyperlinks. | Right-click any link or page -> "Save to Nooka". |
+| `omnibox` (`nk`) | Registers the `nk` address-bar keyword for local bookmark search. | Type `nk <query>` in the address bar to jump to saved bookmarks. |
 | `*://api.github.com/*` | Calls `https://api.github.com/gists` using user's GitHub PAT. | Two-way backup and sync to private GitHub Gists. |
 
 ---

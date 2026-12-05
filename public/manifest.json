@@ -1,7 +1,7 @@
 ﻿{
   "manifest_version": 3,
   "name": "Nooka - Bookmark Manager",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Raindrop.io-inspired bookmark manager with private GitHub Gist sync and offline cache.",
   "permissions": [
     "storage",

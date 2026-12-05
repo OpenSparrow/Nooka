@@ -45,8 +45,8 @@ Unlike commercial bookmarking services that lock your data into proprietary silo
 • Filter effortlessly across both folders and tags.
 
 ⚡ LIGHTNING-FAST UNIVERSAL SEARCH (HOTKEY POWERED)
-• Press your configured hotkey (default: Ctrl+K or Cmd+K) from anywhere to open the search bar.
-• Search instantly across Bookmarks, Categories (Collections), and Tags.
+• Press your configured hotkey (default: Ctrl+K or Cmd+K) from anywhere to open the search bar, or type `nk <query>` in your browser address bar (Omnibox).
+• Search instantly across Bookmarks, Categories (Collections), and Tags with operators (`site:`, `#tag`, `is:fav`, `in:unsorted`).
 • Jump directly into folders or filter tags with keyboard-driven navigation (↑/↓ to navigate, Enter to select, Esc to close).
 • Full hotkey customization in General Settings with live recording.
 
@@ -61,7 +61,7 @@ Unlike commercial bookmarking services that lock your data into proprietary silo
 • Intelligent two-way sync with visual conflict resolution and audit logs.
 
 ⚡ OFFLINE-FIRST SPEED & GLASSMORPHIC DESIGN
-• Built with an ultra-responsive glassmorphic interface with 8 customizable themes (Ocean Glass, Monokai, Obsidian, Night Owl, Dracula, Nord, Solarized, and Cyberpunk).
+• Built with an ultra-responsive glassmorphic interface with 16 customizable themes (Ocean Glass, Monokai, Obsidian, Night Owl, Dracula, Nord, Solarized, Cyberpunk, Emerald, Sunset, Synthwave, Catppuccin, Tokyo Night, Rosé Pine, Coffee, and Midnight).
 • All bookmarks are cached locally in IndexedDB for instantaneous loading even without an internet connection.
 • Switch seamlessly between visual grid cards and compact list rows.
 
@@ -70,9 +70,11 @@ Unlike commercial bookmarking services that lock your data into proprietary silo
 • Native Raindrop.io export import support with folder structure preservation.
 • One-click full vault export to JSON or HTML anytime.
 
-⌨️ QUICK KEYBOARD SHORTCUTS
+⌨️ QUICK KEYBOARD SHORTCUTS & TAB SESSIONS
 • Quick Bookmark Popup: Ctrl+Shift+S (or Cmd+Shift+S on Mac)
 • Universal Search Bar: Ctrl+K (or your custom recorded hotkey)
+• Address Bar Omnibox Search: Type `nk ` + query
+• Save All Open Tabs: One-click session saver in the popup to archive all open window tabs into a dated collection
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ✦ PRIVACY GUARANTEE

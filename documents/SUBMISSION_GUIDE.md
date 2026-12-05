@@ -10,7 +10,8 @@ All files required for your submission have been prepared inside this `documents
 
 | Document / Asset | Purpose |
 | :--- | :--- |
-| **[`nooka-edge-addon-v1.0.0.zip`](./nooka-edge-addon-v1.0.0.zip)** | **Ready-to-upload extension package** (contains `manifest.json` at root). |
+| **[`nooka-edge-addon-v1.2.0.zip`](./nooka-edge-addon-v1.2.0.zip)** | **Ready-to-upload Edge/Chrome package** (Manifest V3, `service_worker`). |
+| **[`nooka-firefox-addon-v1.2.0.zip`](./nooka-firefox-addon-v1.2.0.zip)** | **Ready-to-upload Firefox AMO package** (Manifest V3, `background.scripts` + `gecko` ID). |
 | **[`STORE_LISTING.md`](./STORE_LISTING.md)** | Product name, short description (280 chars), full description, keywords. |
 | **[`PRIVACY_POLICY.md`](./PRIVACY_POLICY.md)** / **[`.html`](./PRIVACY_POLICY.html)** | Required privacy policy text and standalone HTML page for hosting. |
 | **[`PERMISSIONS_JUSTIFICATION_AND_REVIEWER_NOTES.md`](./PERMISSIONS_JUSTIFICATION_AND_REVIEWER_NOTES.md)** | Exact text for "Notes for certification" to ensure first-try approval. |
@@ -35,11 +36,11 @@ All files required for your submission have been prepared inside this `documents
 
 1. On the Edge dashboard overview page, click the blue **Create new extension** button in the top right.
 2. You will be prompted to upload your extension package zip file.
-3. Drag and drop **`documents/nooka-edge-addon-v1.0.0.zip`**.
+3. Drag and drop **`documents/nooka-edge-addon-v1.2.0.zip`**.
 4. Partner Center will validate the package. It will verify that:
    - `manifest.json` is at the root.
    - Manifest V3 format is valid.
-   - Version number is `1.0.0`.
+   - Version number is `1.2.0`.
 5. Once validation passes, click **Continue**.
 
 ---
@@ -125,16 +126,27 @@ To prevent certification delays or false-positive permission inquiries:
 
 ---
 
+## Publishing to Mozilla Firefox Add-ons (AMO)
+
+1. Go to the **[Firefox Add-on Developer Hub](https://addons.mozilla.org/developers/addon/submit/distribution)**.
+2. Choose **On this site** (to publish on `addons.mozilla.org`).
+3. Upload **`documents/nooka-firefox-addon-v1.2.0.zip`**:
+   - Its `manifest.json` uses `"background": { "scripts": ["background.js"], "type": "module" }` for full Firefox MV3 compatibility.
+   - Includes `"browser_specific_settings": { "gecko": { "id": "nooka@arunkumar.dev", "strict_min_version": "109.0", "data_collection_permissions": { "required": ["none"] } } }`.
+4. **Source Code Prompt:** Because Vite minifies the bundle, AMO may ask if you used a bundler/transpiler. If prompted, select **Yes** and upload a zip of the repository (`src/`, `public/`, `package.json`, `vite.config.ts`, `tsconfig.json`, `tailwind.config.ts`, `*.html`) with build instructions: `npm install && npm run build`.
+5. **Store Icon & Screenshots:**
+   - Upload **`documents/assets/store-icon-128x128.png`** as the Add-on Icon.
+   - Upload 2–5 screenshots (1280 × 800 px) and copy the description from [`STORE_LISTING.md`](./STORE_LISTING.md).
+6. **Reviewer Notes:** Paste Section 1 from [`PERMISSIONS_JUSTIFICATION_AND_REVIEWER_NOTES.md`](./PERMISSIONS_JUSTIFICATION_AND_REVIEWER_NOTES.md).
+
+---
+
 ## How to Package Future Updates
 
 Whenever you make future updates to Nooka:
-1. Increment `"version": "1.0.1"` in both `package.json` and `public/manifest.json`.
+1. Increment `"version"` (e.g. `"1.2.1"`) in both `package.json` and `public/manifest.json`.
 2. Build the project:
    ```powershell
    npm run build
    ```
-3. Re-create the zip package:
-   ```powershell
-   Compress-Archive -Path dist\* -DestinationPath documents\nooka-edge-addon-v1.0.1.zip -Force
-   ```
-4. In Microsoft Partner Center, click **Update** on your published extension and upload the new zip!
+3. Re-create the Edge/Chrome zip (`dist/` as-is) and the Firefox zip (`background.scripts` + `browser_specific_settings.gecko`), then upload to Partner Center / AMO.
